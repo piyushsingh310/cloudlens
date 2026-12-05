@@ -1,0 +1,410 @@
+.section {
+  background-color: #ffffff;
+  padding: 5.5rem 0 6rem;
+  border-top: 1px solid var(--border-color);
+  position: relative;
+}
+
+.header {
+  text-align: left;
+  max-width: 760px;
+  margin-bottom: 2rem;
+}
+
+.title {
+  font-size: 2.25rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--text-primary);
+}
+
+/* Walkthrough Toolbar */
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2rem;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.playbackControls {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+}
+
+.playBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background-color: var(--primary-color);
+  color: #ffffff;
+  padding: 0.55rem 1.25rem;
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 1px 2px rgba(124, 58, 237, 0.15), 0 3px 10px -2px rgba(124, 58, 237, 0.25);
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.playBtn:hover {
+  background-color: var(--primary-dark);
+  transform: translateY(-1px);
+}
+
+.playBtn:active {
+  transform: translateY(0);
+}
+
+.stepperGroup {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  background-color: var(--bg-subtle);
+  padding: 0.2rem 0.5rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+}
+
+.stepBtn {
+  background: transparent;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem;
+  border-radius: var(--radius-xs);
+  transition: color 0.15s ease;
+  cursor: pointer;
+  border: none;
+}
+
+.stepBtn:hover:not(:disabled) {
+  color: var(--primary-color);
+}
+
+.stepBtn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.stageIndicator {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  padding: 0 0.35rem;
+}
+
+.stageIndicator strong {
+  color: var(--text-primary);
+}
+
+.stageNamePill {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--primary-color);
+  background-color: rgba(124, 58, 237, 0.08);
+  padding: 0.35rem 0.85rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(124, 58, 237, 0.15);
+}
+
+/* Roadmap Card Container */
+.roadmapCard {
+  background-color: #ffffff;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 2.75rem 2.25rem 2.25rem;
+  box-shadow: var(--shadow-sm);
+}
+
+/* Horizontal Track Wrapper */
+.trackWrapper {
+  position: relative;
+  width: 100%;
+  padding-top: 5rem; /* Room for the traveling rectangular photo */
+  padding-bottom: 1.5rem;
+  margin-bottom: 2.5rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+/* Horizontal Background Connecting Line */
+.pathBackground {
+  position: absolute;
+  top: 5rem;
+  left: 20px;
+  right: 20px;
+  height: 3px;
+  background-color: #e2e8f0;
+  border-radius: var(--radius-full);
+  z-index: 1;
+}
+
+/* Horizontal Dynamic Progress Line */
+.pathProgress {
+  position: absolute;
+  top: 5rem;
+  left: 20px;
+  height: 3px;
+  background: linear-gradient(90deg, var(--primary-color) 0%, #6366f1 100%);
+  border-radius: var(--radius-full);
+  z-index: 2;
+  transition: width 0.75s cubic-bezier(0.25, 1, 0.5, 1);
+  max-width: calc(100% - 40px);
+}
+
+/* Traveling Rectangular Koala Photograph */
+.travelerSlot {
+  position: absolute;
+  top: 0.75rem;
+  z-index: 10;
+  transform: translateX(-50%);
+  transition: left 0.75s cubic-bezier(0.25, 1, 0.5, 1);
+  pointer-events: none;
+}
+
+.koalaFrame {
+  width: 72px;
+  height: 50px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 2px solid var(--primary-color);
+  background-color: #0f172a;
+  box-shadow: 0 4px 14px rgba(124, 58, 237, 0.25), 0 1px 3px rgba(0, 0, 0, 0.1);
+  position: relative;
+}
+
+.koalaImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* 7 Horizontal Checkpoints Row */
+.checkpointsRow {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  z-index: 5;
+  padding: 0 4px;
+}
+
+.checkpointNode {
+  background: transparent;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  cursor: pointer;
+  padding: 0;
+  width: 90px;
+  text-align: center;
+  transition: transform 0.15s ease;
+}
+
+.checkpointNode:hover {
+  transform: translateY(-2px);
+}
+
+.nodeCircle {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background-color: #ffffff;
+  border: 2px solid #cbd5e1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.nodeIndex {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-tertiary);
+}
+
+.checkIcon {
+  color: #ffffff;
+}
+
+.nodeLabel {
+  font-size: 0.775rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  line-height: 1.3;
+  transition: color 0.18s ease;
+}
+
+/* Active Checkpoint State */
+.nodeActive .nodeCircle {
+  border-color: var(--primary-color);
+  background-color: var(--primary-color);
+  box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.18);
+}
+
+.nodeActive .nodeIndex {
+  color: #ffffff;
+}
+
+.nodeActive .nodeLabel {
+  color: var(--primary-color);
+  font-weight: 700;
+}
+
+/* Completed / Passed Checkpoint State */
+.nodePassed .nodeCircle {
+  border-color: var(--success-color);
+  background-color: var(--success-color);
+}
+
+.nodePassed .nodeLabel {
+  color: var(--text-primary);
+}
+
+/* Focused Stage Information Area */
+.stageDetailsContainer {
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 1.75rem 2rem;
+  animation: fadeIn 0.22s ease-out;
+}
+
+.detailsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.detailsMeta {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.detailsStepTag {
+  font-size: 0.725rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--primary-color);
+}
+
+.detailsRole {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.detailsMetric {
+  font-size: 0.775rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background-color: #ffffff;
+  padding: 0.2rem 0.65rem;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-color);
+}
+
+.stageTitle {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 0.5rem;
+  letter-spacing: -0.015em;
+}
+
+.stageDescription {
+  font-size: 0.95rem;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  margin-bottom: 1.25rem;
+  max-width: 820px;
+}
+
+.stageSpecLine {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--border-color);
+  font-size: 0.8125rem;
+  flex-wrap: wrap;
+}
+
+.specLabel {
+  font-weight: 600;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.725rem;
+}
+
+.specValue {
+  font-weight: 600;
+  color: var(--text-primary);
+  font-family: monospace;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Responsive adjustments */
+@media (max-width: 860px) {
+  .trackWrapper {
+    overflow-x: auto;
+    padding-bottom: 1rem;
+    -webkit-overflow-scrolling: touch;
+  }
+  .checkpointsRow {
+    min-width: 680px;
+  }
+  .pathBackground, .pathProgress {
+    min-width: 680px;
+  }
+  .stageDetailsContainer {
+    padding: 1.25rem 1.5rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .section {
+    padding: 4rem 0;
+  }
+  .roadmapCard {
+    padding: 1.5rem 1rem;
+  }
+  .title {
+    font-size: 1.875rem;
+  }
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .playbackControls {
+    justify-content: space-between;
+  }
+}
+
+/* Accessibility / Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  .travelerSlot {
+    transition: none !important;
+  }
+  .pathProgress {
+    transition: none !important;
+  }
+}

@@ -1,0 +1,45 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-full);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border: 1px solid transparent;
+  line-height: 1.2;
+}
+
+.pending {
+  background-color: var(--bg-subtle);
+  color: var(--text-secondary);
+  border-color: var(--border-color);
+}
+
+.processing {
+  background-color: rgba(124, 58, 237, 0.09);
+  color: var(--primary-dark);
+  border-color: rgba(124, 58, 237, 0.22);
+}
+
+.completed {
+  background-color: rgba(16, 185, 129, 0.09);
+  color: #059669;
+  border-color: rgba(16, 185, 129, 0.25);
+}
+
+.failed {
+  background-color: rgba(239, 68, 68, 0.09);
+  color: #dc2626;
+  border-color: rgba(239, 68, 68, 0.25);
+}
+
+.spin {
+  animation: spin 1.8s linear infinite;
+}
+
+@keyframes spin {
+  100% { transform: rotate(360deg); }
+}

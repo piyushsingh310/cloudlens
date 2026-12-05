@@ -1,0 +1,214 @@
+# ==============================================================================
+# CloudLens — Root .gitignore
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 1. Secrets, Environment & Local Configuration
+# ------------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.template
+*.local
+*.env.local
+
+# Local / environment-specific Spring Boot & app configs (keep *.example.*)
+application-local.properties
+application-local.yml
+application-local.yaml
+application-secret*.properties
+application-secret*.yml
+application-secret*.yaml
+application-prod*.properties
+application-prod*.yml
+application-prod*.yaml
+!application*.example.properties
+!application*.example.yml
+!application*.example.yaml
+
+# Private keys, certificates & Java keystores
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.truststore
+*.crt
+*.cer
+*.der
+
+# AWS local credentials & config
+.aws/
+aws-credentials*
+*credentials*.json
+
+# ------------------------------------------------------------------------------
+# 2. Java / Spring Boot / Maven (backend/)
+# ------------------------------------------------------------------------------
+target/
+**/target/
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# Maven Wrapper JAR (downloaded automatically by mvnw / mvnw.cmd)
+.mvn/wrapper/maven-wrapper.jar
+
+# Compiled Java & JVM artifacts
+*.class
+*.jar
+*.war
+*.ear
+*.nar
+hs_err_pid*.log
+replay_pid*.log
+
+# Logs
+logs/
+*.log
+
+# ------------------------------------------------------------------------------
+# 3. React / Vite / Node.js (frontend/)
+# ------------------------------------------------------------------------------
+node_modules/
+**/node_modules/
+dist/
+dist-ssr/
+**/dist/
+.vite/
+**/.vite/
+.eslintcache
+coverage/
+.nyc_output/
+
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# ------------------------------------------------------------------------------
+# 4. Docker, PostgreSQL & Local Database
+# ------------------------------------------------------------------------------
+# Local PostgreSQL / Docker volume data if stored inside the repo
+pgdata/
+postgres_data/
+**/postgres-data/
+**/pg_data/
+.docker/
+
+# Local database backups & dumps (keep .sql migration scripts)
+*.dump
+*.bak
+*.backup
+*.sql.gz
+*.sqlite
+*.db
+
+# Local Docker Compose overrides (may contain local secrets)
+docker-compose.override.yml
+docker-compose.override.yaml
+compose.override.yml
+compose.override.yaml
+docker-compose.local.yml
+docker-compose.local.yaml
+
+# ------------------------------------------------------------------------------
+# 5. Python & Future AWS Lambda
+# ------------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+venv.bak/
+env.bak/
+
+# Python packaging & build outputs
+.Python
+develop-eggs/
+eggs/
+.eggs/
+parts/
+sdist/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+.aws-sam/
+*.zip
+
+# Python test & linter caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+
+# ------------------------------------------------------------------------------
+# 6. IDEs, Tools & Operating System
+# ------------------------------------------------------------------------------
+# VS Code / Cursor / Antigravity (preserve shared workspace settings)
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+.cursor/
+.antigravity/
+
+# IntelliJ IDEA
+.idea/
+*.iws
+*.iml
+*.ipr
+out/
+
+# Eclipse / Spring Tool Suite (STS)
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings/
+.springBeans
+.sts4-cache
+
+# NetBeans
+/nbproject/private/
+/nbbuild/
+/nbdist/
+/.nb-gradle/
+
+# Tool-generated upgrade artifacts
+.github/modernize/
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+[Dd]esktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Editor swap & temporary files
+*.swp
+*.swo
+*.sw?
+*~
+*.tmp
+*.temp

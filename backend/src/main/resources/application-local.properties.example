@@ -1,0 +1,16 @@
+# ==============================================================================
+# CloudLens Backend — Local Profile Template
+# Optional alternative to OS/IDE environment variables:
+#   1. Copy to application-local.properties (ignored by .gitignore)
+#   2. Fill in your local credentials
+#   3. Run with: --spring.profiles.active=local
+# Never commit application-local.properties.
+# ==============================================================================
+
+spring.datasource.password=your_postgres_password_here
+
+aws.access-key=your_aws_access_key_id_here
+aws.secret-key=your_aws_secret_access_key_here
+
+jwt.secret=your_base64_or_32_plus_char_jwt_secret_here
+google.client-id=your_google_oauth_client_id.apps.googleusercontent.com

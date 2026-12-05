@@ -1,0 +1,171 @@
+.heroSection {
+  position: relative;
+  padding: 6.5rem 0 5.5rem;
+  overflow: hidden;
+  background-color: var(--bg-color);
+}
+
+/* Preserved subtle grid-line background */
+.backgroundGrid {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-image: 
+    linear-gradient(to right, rgba(226, 232, 240, 0.55) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(226, 232, 240, 0.55) 1px, transparent 1px);
+  background-size: 36px 36px;
+  mask-image: radial-gradient(ellipse 90% 70% at 30% 40%, black 30%, transparent 80%);
+  -webkit-mask-image: radial-gradient(ellipse 90% 70% at 30% 40%, black 30%, transparent 80%);
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+.heroContainer {
+  position: relative;
+  z-index: 1;
+}
+
+/* Balanced, left-aligned editorial composition on desktop */
+.heroContent {
+  max-width: 760px;
+  text-align: left;
+  animation: fadeUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.title {
+  font-size: 3.5rem;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  margin-bottom: 1.35rem;
+  color: var(--text-primary);
+  line-height: 1.14;
+}
+
+.highlightWrapper {
+  display: inline;
+  color: var(--primary-color);
+}
+
+.highlight {
+  position: relative;
+}
+
+.subtitle {
+  font-size: 1.15rem;
+  color: var(--text-secondary);
+  margin-bottom: 2.25rem;
+  max-width: 660px;
+  line-height: 1.65;
+  letter-spacing: -0.01em;
+}
+
+.actions {
+  display: flex;
+  gap: 0.875rem;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+/* Moderately rounded buttons, not exaggerated pills or bubbles */
+.primaryBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background-color: var(--primary-color);
+  color: #ffffff;
+  padding: 0.75rem 1.625rem;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 1px 2px rgba(124, 58, 237, 0.15), 0 3px 10px -2px rgba(124, 58, 237, 0.25);
+  border: 1px solid transparent;
+}
+
+.primaryBtn:hover {
+  background-color: var(--primary-dark);
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px -2px rgba(124, 58, 237, 0.35);
+}
+
+.primaryBtn:active {
+  transform: translateY(0);
+}
+
+.btnIcon {
+  transition: transform 0.18s ease;
+}
+
+.primaryBtn:hover .btnIcon {
+  transform: translateX(3px);
+}
+
+.secondaryBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background-color: #ffffff;
+  color: var(--text-primary);
+  padding: 0.75rem 1.5rem;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  letter-spacing: -0.01em;
+  border: 1px solid var(--border-color);
+  text-decoration: none;
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: var(--shadow-sm);
+}
+
+.secondaryBtn:hover {
+  background-color: var(--bg-subtle);
+  border-color: #cbd5e1;
+  color: var(--text-primary);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.secondaryBtn:active {
+  transform: translateY(0);
+}
+
+.secondaryBtnIcon {
+  color: var(--primary-color);
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 768px) {
+  .heroSection {
+    padding: 4.5rem 0 3.5rem;
+  }
+  .heroContent {
+    text-align: left;
+  }
+  .title { 
+    font-size: 2.35rem; 
+    line-height: 1.18;
+    margin-bottom: 1rem;
+  }
+  .subtitle {
+    font-size: 1rem;
+    margin-bottom: 1.75rem;
+  }
+  .actions { 
+    flex-direction: column; 
+    width: 100%; 
+    gap: 0.75rem;
+  }
+  .primaryBtn, .secondaryBtn { 
+    width: 100%; 
+    justify-content: center; 
+  }
+}

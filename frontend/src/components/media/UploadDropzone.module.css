@@ -1,0 +1,72 @@
+.dropzone {
+  border: 2px dashed rgba(203, 213, 225, 0.9);
+  border-radius: var(--radius-lg);
+  padding: 3.5rem 2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--bg-subtle);
+  transition: all 0.2s ease;
+  cursor: pointer;
+  text-align: center;
+}
+
+.dropzone:hover:not(.disabled) {
+  background-color: #ffffff;
+  border-color: var(--primary-light);
+  box-shadow: var(--shadow-sm);
+}
+
+.disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.iconWrapper {
+  width: 54px;
+  height: 54px;
+  background-color: #ffffff;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border-color);
+  margin-bottom: 1.25rem;
+}
+
+.icon {
+  color: var(--primary-color);
+}
+
+.title {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+  color: var(--text-primary);
+}
+
+.subtitle {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  margin-bottom: 1.5rem;
+}
+
+.demoBtn {
+  background-color: #ffffff;
+  color: var(--primary-color);
+  border: 1px solid rgba(124, 58, 237, 0.3);
+  padding: 0.5rem 1.25rem;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.dropzone:hover .demoBtn {
+  background-color: var(--primary-color);
+  color: white;
+  border-color: var(--primary-color);
+}
