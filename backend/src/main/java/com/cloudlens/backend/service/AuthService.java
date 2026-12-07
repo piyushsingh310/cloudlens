@@ -7,12 +7,13 @@ import com.cloudlens.backend.dto.SignupRequest;
 import com.cloudlens.backend.entity.User;
 import com.cloudlens.backend.enums.AuthProvider;
 import com.cloudlens.backend.enums.Role;
-import com.cloudlens.backend.exception.AccountConflictException;
 import com.cloudlens.backend.exception.BadCredentialsException;
 import com.cloudlens.backend.exception.EmailAlreadyExistsException;
+import com.cloudlens.backend.exception.InvalidGoogleTokenException;
 import com.cloudlens.backend.repository.UserRepository;
 import com.cloudlens.backend.security.JwtService;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -102,48 +103,43 @@ public class AuthService {
         );
     }
 
-    @Transactional
     public AuthResponse googleLogin(GoogleAuthRequest request) {
         GoogleIdToken.Payload payload = googleTokenVerifierService.verifyToken(request.getIdToken());
 
-        String email = payload.getEmail().trim().toLowerCase();
-        String name = (String) payload.get("name");
-        if (name == null || name.trim().isEmpty()) {
-            name = email.split("@")[0];
+        String rawEmail = payload.getEmail();
+        if (rawEmail == null || rawEmail.trim().isEmpty()) {
+            throw new InvalidGoogleTokenException("Invalid or unverified Google ID token.");
         }
+        String normalizedEmail = rawEmail.trim().toLowerCase();
 
-        Optional<User> existingUserOpt = userRepository.findByEmail(email);
+        String profileName = (String) payload.get("name");
+        String resolvedName = (profileName != null && !profileName.trim().isEmpty())
+                ? profileName.trim()
+                : normalizedEmail.split("@")[0];
+
+        Optional<User> existingUserOpt = userRepository.findByEmail(normalizedEmail);
 
         User userToAuthenticate;
 
         if (existingUserOpt.isPresent()) {
-            User existingUser = existingUserOpt.get();
-
-            // An existing account may authenticate through Google only if authProvider == GOOGLE.
-            // If the provider is LOCAL, null, or anything other than GOOGLE, reject authentication.
-            if (existingUser.getAuthProvider() != AuthProvider.GOOGLE) {
-                throw new AccountConflictException(
-                        "An account with this email already exists using a different authentication method. Please sign in with your original method."
-                );
-            }
-
-            // Existing GOOGLE account: preserve existing role, never overwrite
-            userToAuthenticate = existingUser;
+            // Preserve existing account's id, name, role, passwordHash, and authProvider
+            // regardless of whether authProvider is LOCAL or GOOGLE.
+            userToAuthenticate = existingUserOpt.get();
         } else {
-            // New Google account creation: only PARTNER or CUSTOMER allowed (no ADMIN)
-            if (request.getRole() == null || (request.getRole() != Role.PARTNER && request.getRole() != Role.CUSTOMER)) {
-                throw new IllegalArgumentException("Role must be either PARTNER or CUSTOMER");
-            }
-
             User newUser = new User(
-                    name.trim(),
-                    email,
+                    resolvedName,
+                    normalizedEmail,
                     null, // Google-only accounts have null passwordHash
-                    request.getRole(),
+                    Role.CUSTOMER,
                     AuthProvider.GOOGLE
             );
 
-            userToAuthenticate = userRepository.save(newUser);
+            try {
+                userToAuthenticate = userRepository.save(newUser);
+            } catch (DataIntegrityViolationException ex) {
+                userToAuthenticate = userRepository.findByEmail(normalizedEmail)
+                        .orElseThrow(() -> ex);
+            }
         }
 
         String token = jwtService.generateToken(userToAuthenticate);
