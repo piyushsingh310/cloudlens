@@ -7,17 +7,19 @@ import com.cloudlens.backend.dto.SignupRequest;
 import com.cloudlens.backend.entity.User;
 import com.cloudlens.backend.enums.AuthProvider;
 import com.cloudlens.backend.enums.Role;
-import com.cloudlens.backend.exception.AccountConflictException;
 import com.cloudlens.backend.exception.BadCredentialsException;
 import com.cloudlens.backend.exception.EmailAlreadyExistsException;
+import com.cloudlens.backend.exception.InvalidGoogleTokenException;
 import com.cloudlens.backend.repository.UserRepository;
 import com.cloudlens.backend.security.JwtService;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
@@ -144,12 +146,12 @@ class AuthServiceTest {
     }
 
     @Test
-    void testGoogleLoginExistingAccountPreservesRole() {
-        GoogleAuthRequest request = new GoogleAuthRequest("valid-id-token", Role.CUSTOMER);
+    void testGoogleLoginExistingGoogleAccountAuthenticatesAndPreservesRole() {
+        GoogleAuthRequest request = new GoogleAuthRequest("valid-id-token", null);
 
         GoogleIdToken.Payload payload = new GoogleIdToken.Payload();
         payload.setEmail("existing@google.com");
-        payload.set("name", "Existing User");
+        payload.set("name", "Updated Google Name");
 
         User existingUser = new User(4L, "Existing User", "existing@google.com", null, Role.PARTNER, AuthProvider.GOOGLE);
 
@@ -160,50 +162,67 @@ class AuthServiceTest {
         AuthResponse response = authService.googleLogin(request);
 
         assertNotNull(response);
-        assertEquals(Role.PARTNER, response.getRole()); // Role preserved
+        assertEquals(4L, response.getUserId());
+        assertEquals("Existing User", response.getName());
+        assertEquals(Role.PARTNER, response.getRole());
+        assertEquals(AuthProvider.GOOGLE, response.getAuthProvider());
         assertEquals("existing-jwt", response.getToken());
         verify(userRepository, never()).save(any(User.class));
     }
 
     @Test
-    void testGoogleLoginLocalAccountRejectsLinking() {
-        GoogleAuthRequest request = new GoogleAuthRequest("valid-id-token", Role.CUSTOMER);
+    void testGoogleLoginExistingLocalPartnerPreservesRolePasswordProviderAndLocalLogin() {
+        GoogleAuthRequest googleRequest = new GoogleAuthRequest("valid-id-token", null);
 
         GoogleIdToken.Payload payload = new GoogleIdToken.Payload();
-        payload.setEmail("local@example.com");
-        payload.set("name", "Local User");
+        payload.setEmail("  Partner.User@Gmail.com ");
+        payload.set("name", "Google Display Name");
 
-        User localUser = new User(5L, "Local User", "local@example.com", "hash", Role.CUSTOMER, AuthProvider.LOCAL);
+        User localPartner = new User(
+                5L,
+                "Original Partner Name",
+                "partner.user@gmail.com",
+                "bcrypt-password-hash",
+                Role.PARTNER,
+                AuthProvider.LOCAL
+        );
 
         when(googleTokenVerifierService.verifyToken("valid-id-token")).thenReturn(payload);
-        when(userRepository.findByEmail("local@example.com")).thenReturn(Optional.of(localUser));
+        when(userRepository.findByEmail("partner.user@gmail.com")).thenReturn(Optional.of(localPartner));
+        when(jwtService.generateToken(localPartner)).thenReturn("google-login-jwt");
 
-        assertThrows(AccountConflictException.class, () -> authService.googleLogin(request));
+        AuthResponse googleResponse = authService.googleLogin(googleRequest);
+
+        assertNotNull(googleResponse);
+        assertEquals(5L, googleResponse.getUserId());
+        assertEquals("Original Partner Name", googleResponse.getName());
+        assertEquals("partner.user@gmail.com", googleResponse.getEmail());
+        assertEquals(Role.PARTNER, googleResponse.getRole());
+        assertEquals(AuthProvider.LOCAL, googleResponse.getAuthProvider());
+        assertEquals("google-login-jwt", googleResponse.getToken());
+        assertEquals("bcrypt-password-hash", localPartner.getPasswordHash());
+        assertEquals(AuthProvider.LOCAL, localPartner.getAuthProvider());
+        assertEquals(Role.PARTNER, localPartner.getRole());
+        verify(userRepository, never()).save(any(User.class));
+
+        // Verify LOCAL password login still works after Google authentication
+        LoginRequest loginRequest = new LoginRequest("partner.user@gmail.com", "mySecretPass");
+        when(passwordEncoder.matches("mySecretPass", "bcrypt-password-hash")).thenReturn(true);
+        when(jwtService.generateToken(localPartner)).thenReturn("local-login-jwt");
+
+        AuthResponse localResponse = authService.login(loginRequest);
+        assertEquals("local-login-jwt", localResponse.getToken());
+        assertEquals(Role.PARTNER, localResponse.getRole());
+        assertEquals(AuthProvider.LOCAL, localResponse.getAuthProvider());
     }
 
     @Test
-    void testGoogleLoginNullProviderAccountRejectsLinking() {
-        GoogleAuthRequest request = new GoogleAuthRequest("valid-id-token", Role.CUSTOMER);
+    void testGoogleLoginNewAccountCreatesCustomerUser() {
+        GoogleAuthRequest request = new GoogleAuthRequest("valid-id-token", null);
 
         GoogleIdToken.Payload payload = new GoogleIdToken.Payload();
-        payload.setEmail("legacy@example.com");
-        payload.set("name", "Legacy User");
-
-        User legacyUser = new User(50L, "Legacy User", "legacy@example.com", null, Role.CUSTOMER, null);
-
-        when(googleTokenVerifierService.verifyToken("valid-id-token")).thenReturn(payload);
-        when(userRepository.findByEmail("legacy@example.com")).thenReturn(Optional.of(legacyUser));
-
-        assertThrows(AccountConflictException.class, () -> authService.googleLogin(request));
-    }
-
-    @Test
-    void testGoogleLoginNewAccountSuccess() {
-        GoogleAuthRequest request = new GoogleAuthRequest("valid-id-token", Role.PARTNER);
-
-        GoogleIdToken.Payload payload = new GoogleIdToken.Payload();
-        payload.setEmail("newuser@gmail.com");
-        payload.set("name", "New User");
+        payload.setEmail("NewUser@Gmail.com");
+        payload.set("name", "New Google User");
 
         when(googleTokenVerifierService.verifyToken("valid-id-token")).thenReturn(payload);
         when(userRepository.findByEmail("newuser@gmail.com")).thenReturn(Optional.empty());
@@ -216,26 +235,57 @@ class AuthServiceTest {
 
         AuthResponse response = authService.googleLogin(request);
 
+        ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(userCaptor.capture());
+        User savedEntity = userCaptor.getValue();
+
+        assertEquals("New Google User", savedEntity.getName());
+        assertEquals("newuser@gmail.com", savedEntity.getEmail());
+        assertNull(savedEntity.getPasswordHash());
+        assertEquals(Role.CUSTOMER, savedEntity.getRole());
+        assertEquals(AuthProvider.GOOGLE, savedEntity.getAuthProvider());
+
         assertNotNull(response);
         assertEquals(6L, response.getUserId());
+        assertEquals("New Google User", response.getName());
         assertEquals("newuser@gmail.com", response.getEmail());
-        assertEquals(Role.PARTNER, response.getRole());
+        assertEquals(Role.CUSTOMER, response.getRole());
         assertEquals(AuthProvider.GOOGLE, response.getAuthProvider());
-        verify(userRepository).save(any(User.class));
+        assertEquals("new-jwt", response.getToken());
     }
 
     @Test
-    void testGoogleLoginNewAccountWithoutValidRoleThrowsException() {
+    void testGoogleLoginConcurrentDuplicateSaveFallsBackToExistingUser() {
         GoogleAuthRequest request = new GoogleAuthRequest("valid-id-token", null);
 
         GoogleIdToken.Payload payload = new GoogleIdToken.Payload();
-        payload.setEmail("newuser@gmail.com");
-        payload.set("name", "New User");
+        payload.setEmail("race@gmail.com");
+        payload.set("name", "Race User");
+
+        User existingWinner = new User(12L, "Race User", "race@gmail.com", null, Role.CUSTOMER, AuthProvider.GOOGLE);
 
         when(googleTokenVerifierService.verifyToken("valid-id-token")).thenReturn(payload);
-        when(userRepository.findByEmail("newuser@gmail.com")).thenReturn(Optional.empty());
+        when(userRepository.findByEmail("race@gmail.com"))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(existingWinner));
+        when(userRepository.save(any(User.class))).thenThrow(new DataIntegrityViolationException("duplicate email"));
+        when(jwtService.generateToken(existingWinner)).thenReturn("winner-jwt");
 
-        assertThrows(IllegalArgumentException.class, () -> authService.googleLogin(request));
+        AuthResponse response = authService.googleLogin(request);
+
+        assertEquals(12L, response.getUserId());
+        assertEquals("winner-jwt", response.getToken());
+    }
+
+    @Test
+    void testGoogleLoginRejectsInvalidOrUnverifiedToken() {
+        GoogleAuthRequest request = new GoogleAuthRequest("invalid-token", null);
+
+        when(googleTokenVerifierService.verifyToken("invalid-token"))
+                .thenThrow(new InvalidGoogleTokenException("Invalid or unverified Google ID token."));
+
+        assertThrows(InvalidGoogleTokenException.class, () -> authService.googleLogin(request));
+        verify(userRepository, never()).findByEmail(anyString());
         verify(userRepository, never()).save(any(User.class));
     }
 }

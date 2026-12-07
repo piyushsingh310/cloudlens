@@ -83,6 +83,15 @@ export function AuthProvider({ children }) {
     return persistSession(response);
   };
 
+  const googleLogin = async (idToken) => {
+    const response = await api.post(
+      '/api/auth/google',
+      { idToken },
+      { skipAuth: true }
+    );
+    return persistSession(response);
+  };
+
   const logout = () => {
     clearAuthStorage();
     setUser(null);
@@ -108,6 +117,7 @@ export function AuthProvider({ children }) {
       user,
       login,
       signup,
+      googleLogin,
       logout,
       savedMediaIds,
       toggleSavedMedia,
