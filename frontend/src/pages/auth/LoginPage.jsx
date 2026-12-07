@@ -8,17 +8,27 @@ import styles from './Auth.module.css';
 function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
-    login(email, password);
-    // Route based on role
-    if (email.includes('partner')) {
-      navigate('/partner');
-    } else {
-      navigate('/explore');
+    setError('');
+    setIsSubmitting(true);
+
+    try {
+      const loggedInUser = await login(email, password);
+      if (loggedInUser.role === 'PARTNER') {
+        navigate('/partner');
+      } else {
+        navigate('/explore');
+      }
+    } catch (err) {
+      setError(err.message || 'Unable to sign in. Please try again.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -37,6 +47,8 @@ function LoginPage() {
         </div>
 
         <form className={styles.form} onSubmit={handleLogin}>
+          {error && <div className={styles.errorBanner} role="alert">{error}</div>}
+
           <div className={styles.inputGroup}>
             <label htmlFor="email">Email</label>
             <input 
@@ -45,7 +57,7 @@ function LoginPage() {
               required 
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@example.com (use 'partner' in email for partner role)"
+              placeholder="name@example.com"
             />
           </div>
           
@@ -61,7 +73,9 @@ function LoginPage() {
             />
           </div>
 
-          <Button type="submit" className={styles.submitBtn}>Sign In</Button>
+          <Button type="submit" className={styles.submitBtn} disabled={isSubmitting}>
+            {isSubmitting ? 'Signing In...' : 'Sign In'}
+          </Button>
         </form>
 
         <div className={styles.divider}>

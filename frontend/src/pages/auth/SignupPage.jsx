@@ -11,21 +11,33 @@ function SignupPage() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [role, setRole] = useState('CUSTOMER'); // CUSTOMER or PARTNER
+  const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   
   const { signup } = useAuth();
   const navigate = useNavigate();
 
-  const handleSignup = (e) => {
+  const handleSignup = async (e) => {
     e.preventDefault();
+    setError('');
+
     if (password !== confirmPassword) {
-      alert("Passwords do not match");
+      setError('Passwords do not match');
       return;
     }
-    signup(name, email, password, role);
-    if (role === 'PARTNER') {
-      navigate('/partner');
-    } else {
-      navigate('/explore');
+
+    setIsSubmitting(true);
+    try {
+      const signedUpUser = await signup(name, email, password, role);
+      if (signedUpUser.role === 'PARTNER') {
+        navigate('/partner');
+      } else {
+        navigate('/explore');
+      }
+    } catch (err) {
+      setError(err.message || 'Unable to create account. Please try again.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -39,6 +51,7 @@ function SignupPage() {
         </div>
 
         <form className={styles.form} onSubmit={handleSignup}>
+          {error && <div className={styles.errorBanner} role="alert">{error}</div>}
           
           <div className={styles.roleSelection}>
             <label className={styles.roleLabel}>I want to...</label>
@@ -117,7 +130,9 @@ function SignupPage() {
             </div>
           </div>
 
-          <Button type="submit" className={styles.submitBtn}>Create Account</Button>
+          <Button type="submit" className={styles.submitBtn} disabled={isSubmitting}>
+            {isSubmitting ? 'Creating Account...' : 'Create Account'}
+          </Button>
         </form>
 
         <p className={styles.footerText}>

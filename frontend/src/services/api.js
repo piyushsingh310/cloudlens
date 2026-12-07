@@ -2,6 +2,22 @@ const rawBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
 
 export const API_BASE_URL = rawBaseUrl.replace(/\/+$/, '');
 export const TOKEN_STORAGE_KEY = 'cloudlens_token';
+export const USER_STORAGE_KEY = 'cloudlens_user';
+
+let unauthorizedHandler = null;
+
+export function setUnauthorizedHandler(handler) {
+  unauthorizedHandler = typeof handler === 'function' ? handler : null;
+}
+
+export function clearAuthStorage() {
+  try {
+    sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    sessionStorage.removeItem(USER_STORAGE_KEY);
+  } catch {
+    // Ignore storage access errors
+  }
+}
 
 export class ApiError extends Error {
   constructor(message, status, data = null) {
@@ -105,6 +121,13 @@ export async function apiRequest(endpoint, options = {}) {
   const data = await parseResponseBody(response);
 
   if (!response.ok) {
+    if (response.status === 401 && !skipAuth) {
+      clearAuthStorage();
+      if (unauthorizedHandler) {
+        unauthorizedHandler();
+      }
+    }
+
     const errorMessage =
       (data && typeof data === 'object' && (data.message || data.error)) ||
       (typeof data === 'string' && data.trim()) ||
