@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import MainLayout from './layouts/MainLayout';
 import LandingPage from './pages/LandingPage';
@@ -26,6 +26,7 @@ function App() {
               <Route path="/how-it-works" element={<LandingPage />} />
               <Route path="/explore" element={<ExplorePage />} />
               <Route path="/gallery/:id" element={<GalleryViewPage />} />
+              <Route path="/gallery/shared/:token" element={<GalleryViewPage />} />
               <Route path="/saved" element={<SavedPage />} />
               
               {/* Partner Routes */}

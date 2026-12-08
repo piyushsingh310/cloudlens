@@ -1,4 +1,4 @@
-import { CloudLightning, ArrowUpRight } from 'lucide-react';
+import { CloudLightning } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 function Footer() {

@@ -39,6 +39,7 @@ function DemoCustomerView() {
         onClose={() => setSelectedMedia(null)} 
         media={selectedMedia} 
         role="CUSTOMER" 
+        isDemo
       />
     </div>
   );

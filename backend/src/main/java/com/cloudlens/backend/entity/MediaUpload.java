@@ -1,5 +1,6 @@
 package com.cloudlens.backend.entity;
 
+import com.cloudlens.backend.enums.ReservationStatus;
 import com.cloudlens.backend.enums.UploadStatus;
 import jakarta.persistence.*;
 
@@ -50,6 +51,23 @@ public class MediaUpload {
 
     @Column(name = "compressed_size_bytes")
     private Long compressedSizeBytes;
+
+    @Column(name = "reserved_bytes")
+    private Long reservedBytes;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "reservation_status", length = 20)
+    private ReservationStatus reservationStatus;
+
+    @Column(name = "reservation_expires_at")
+    private LocalDateTime reservationExpiresAt;
+
+    @Column(name = "received_at")
+    private LocalDateTime receivedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "gallery_id")
+    private Gallery gallery;
 
     public MediaUpload() {
     }
@@ -166,5 +184,45 @@ public class MediaUpload {
     
     public void setCompressedSizeBytes(Long compressedSizeBytes) {
         this.compressedSizeBytes = compressedSizeBytes;
+    }
+
+    public Long getReservedBytes() {
+        return reservedBytes;
+    }
+
+    public void setReservedBytes(Long reservedBytes) {
+        this.reservedBytes = reservedBytes;
+    }
+
+    public ReservationStatus getReservationStatus() {
+        return reservationStatus;
+    }
+
+    public void setReservationStatus(ReservationStatus reservationStatus) {
+        this.reservationStatus = reservationStatus;
+    }
+
+    public LocalDateTime getReservationExpiresAt() {
+        return reservationExpiresAt;
+    }
+
+    public void setReservationExpiresAt(LocalDateTime reservationExpiresAt) {
+        this.reservationExpiresAt = reservationExpiresAt;
+    }
+
+    public LocalDateTime getReceivedAt() {
+        return receivedAt;
+    }
+
+    public void setReceivedAt(LocalDateTime receivedAt) {
+        this.receivedAt = receivedAt;
+    }
+
+    public Gallery getGallery() {
+        return gallery;
+    }
+
+    public void setGallery(Gallery gallery) {
+        this.gallery = gallery;
     }
 }

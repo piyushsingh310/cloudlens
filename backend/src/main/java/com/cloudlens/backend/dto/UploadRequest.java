@@ -4,6 +4,7 @@ public class UploadRequest {
     private String fileName;
     private String fileType;
     private long fileSize;
+    private String fileHeaderBase64;
 
     public String getFileName() {
         return fileName;
@@ -27,5 +28,13 @@ public class UploadRequest {
 
     public void setFileSize(long fileSize) {
         this.fileSize = fileSize;
+    }
+
+    public String getFileHeaderBase64() {
+        return fileHeaderBase64;
+    }
+
+    public void setFileHeaderBase64(String fileHeaderBase64) {
+        this.fileHeaderBase64 = fileHeaderBase64;
     }
 }

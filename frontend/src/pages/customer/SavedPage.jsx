@@ -1,23 +1,24 @@
-import { useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Navigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { mockMedia } from '../../data/mockData';
 import MediaLightbox from '../../components/media/MediaLightbox';
 import MediaThumbnail from '../../components/media/MediaThumbnail';
-import styles from './SavedPage.module.css';
-import { Link } from 'react-router-dom';
 import Button from '../../components/common/Button';
+import styles from './SavedPage.module.css';
 
 function SavedPage() {
-  const { user, savedMediaIds } = useAuth();
+  const { user, savedMediaItems, refreshSavedMedia } = useAuth();
   const [selectedMedia, setSelectedMedia] = useState(null);
+
+  useEffect(() => {
+    if (user?.role === 'CUSTOMER') {
+      refreshSavedMedia();
+    }
+  }, [user?.role, refreshSavedMedia]);
 
   if (!user || user.role !== 'CUSTOMER') {
     return <Navigate to="/login" replace />;
   }
-
-  // Filter media to only show those saved by the user
-  const savedItems = mockMedia.filter(m => savedMediaIds.has(m.id));
 
   return (
     <div className={styles.container}>
@@ -29,14 +30,14 @@ function SavedPage() {
       </div>
 
       <div className="container">
-        {savedItems.length > 0 ? (
+        {savedMediaItems.length > 0 ? (
           <div className={styles.mediaGrid}>
-            {savedItems.map(media => (
-              <MediaThumbnail 
-                key={media.id} 
-                item={media} 
+            {savedMediaItems.map((media) => (
+              <MediaThumbnail
+                key={media.id}
+                item={media}
                 showStatus={false}
-                onClick={() => setSelectedMedia(media)} 
+                onClick={() => setSelectedMedia(media)}
               />
             ))}
           </div>
@@ -51,11 +52,11 @@ function SavedPage() {
         )}
       </div>
 
-      <MediaLightbox 
-        isOpen={!!selectedMedia} 
-        onClose={() => setSelectedMedia(null)} 
-        media={selectedMedia} 
-        role="CUSTOMER" 
+      <MediaLightbox
+        isOpen={!!selectedMedia}
+        onClose={() => setSelectedMedia(null)}
+        media={selectedMedia}
+        role="CUSTOMER"
       />
     </div>
   );

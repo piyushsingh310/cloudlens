@@ -4,7 +4,6 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.stereotype.Component;
@@ -18,15 +17,11 @@ public class CustomAuthenticationEntryPoint implements AuthenticationEntryPoint 
     public void commence(HttpServletRequest request,
                          HttpServletResponse response,
                          AuthenticationException authException) throws IOException, ServletException {
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        response.setStatus(HttpStatus.UNAUTHORIZED.value());
-
-        String json = String.format(
-                "{\"status\":%d,\"message\":\"Unauthorized: Authentication token is missing or invalid\",\"path\":\"%s\"}",
-                HttpStatus.UNAUTHORIZED.value(),
-                request.getRequestURI()
+        SecurityJsonErrorWriter.writeError(
+                request,
+                response,
+                HttpStatus.UNAUTHORIZED,
+                "Unauthorized: Authentication token is missing or invalid"
         );
-
-        response.getWriter().write(json);
     }
 }

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   api,
   TOKEN_STORAGE_KEY,
@@ -7,8 +7,10 @@ import {
   clearAuthStorage,
   setUnauthorizedHandler,
 } from '../services/api';
+import { mapMediaToViewItem } from '../utils/mediaUtils';
 
 const AuthContext = createContext();
+const EMPTY_SAVED_SET = new Set();
 
 function loadStoredUser() {
   try {
@@ -42,17 +44,49 @@ function mapAuthResponseToUser(authResponse) {
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(loadStoredUser);
-
-  // Local development state for saved images
   const [savedMediaIds, setSavedMediaIds] = useState(new Set());
+  const [savedMediaItems, setSavedMediaItems] = useState([]);
+
+  const refreshSavedMedia = useCallback(async () => {
+    try {
+      const items = await api.get('/api/saved');
+      const mapped = Array.isArray(items) ? items.map(mapMediaToViewItem) : [];
+      setSavedMediaItems(mapped);
+      setSavedMediaIds(new Set(mapped.map((item) => item.id)));
+    } catch {
+      // Keep current state on transient fetch error; 401 handler clears session if expired.
+    }
+  }, []);
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
       setUser(null);
       setSavedMediaIds(new Set());
+      setSavedMediaItems([]);
     });
     return () => setUnauthorizedHandler(null);
   }, []);
+
+  useEffect(() => {
+    if (user?.role !== 'CUSTOMER') {
+      return undefined;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const items = await api.get('/api/saved');
+        if (cancelled) return;
+        const mapped = Array.isArray(items) ? items.map(mapMediaToViewItem) : [];
+        setSavedMediaItems(mapped);
+        setSavedMediaIds(new Set(mapped.map((item) => item.id)));
+      } catch {
+        // Ignore transient failure
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, user?.role]);
 
   const persistSession = (authResponse) => {
     if (!authResponse?.token) {
@@ -96,21 +130,38 @@ export function AuthProvider({ children }) {
     clearAuthStorage();
     setUser(null);
     setSavedMediaIds(new Set());
+    setSavedMediaItems([]);
   };
 
-  const toggleSavedMedia = (mediaId) => {
-    setSavedMediaIds(prev => {
-      const next = new Set(prev);
-      if (next.has(mediaId)) {
+  const activeSavedIds = user?.role === 'CUSTOMER' ? savedMediaIds : EMPTY_SAVED_SET;
+  const activeSavedItems = user?.role === 'CUSTOMER' ? savedMediaItems : [];
+
+  const toggleSavedMedia = async (mediaId, shareToken = null) => {
+    if (!user || user.role !== 'CUSTOMER') {
+      return;
+    }
+    const isCurrentlySaved = savedMediaIds.has(mediaId);
+    if (isCurrentlySaved) {
+      await api.delete(`/api/saved/${mediaId}`);
+      setSavedMediaIds((prev) => {
+        const next = new Set(prev);
         next.delete(mediaId);
-      } else {
+        return next;
+      });
+      setSavedMediaItems((prev) => prev.filter((item) => item.id !== mediaId));
+    } else {
+      const query = shareToken ? `?shareToken=${encodeURIComponent(shareToken)}` : '';
+      await api.post(`/api/saved/${mediaId}${query}`);
+      setSavedMediaIds((prev) => {
+        const next = new Set(prev);
         next.add(mediaId);
-      }
-      return next;
-    });
+        return next;
+      });
+      await refreshSavedMedia();
+    }
   };
 
-  const isMediaSaved = (mediaId) => savedMediaIds.has(mediaId);
+  const isMediaSaved = (mediaId) => activeSavedIds.has(mediaId);
 
   return (
     <AuthContext.Provider value={{
@@ -119,7 +170,9 @@ export function AuthProvider({ children }) {
       signup,
       googleLogin,
       logout,
-      savedMediaIds,
+      savedMediaIds: activeSavedIds,
+      savedMediaItems: activeSavedItems,
+      refreshSavedMedia,
       toggleSavedMedia,
       isMediaSaved
     }}>
