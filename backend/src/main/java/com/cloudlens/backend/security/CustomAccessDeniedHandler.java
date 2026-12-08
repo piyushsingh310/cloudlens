@@ -4,7 +4,6 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.stereotype.Component;
@@ -18,15 +17,11 @@ public class CustomAccessDeniedHandler implements AccessDeniedHandler {
     public void handle(HttpServletRequest request,
                        HttpServletResponse response,
                        AccessDeniedException accessDeniedException) throws IOException, ServletException {
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        response.setStatus(HttpStatus.FORBIDDEN.value());
-
-        String json = String.format(
-                "{\"status\":%d,\"message\":\"Forbidden: You do not have permission to access this resource\",\"path\":\"%s\"}",
-                HttpStatus.FORBIDDEN.value(),
-                request.getRequestURI()
+        SecurityJsonErrorWriter.writeError(
+                request,
+                response,
+                HttpStatus.FORBIDDEN,
+                "Forbidden: You do not have permission to access this resource"
         );
-
-        response.getWriter().write(json);
     }
 }

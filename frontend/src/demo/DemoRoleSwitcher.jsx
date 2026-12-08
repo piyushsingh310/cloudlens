@@ -1,6 +1,6 @@
 import { useDemo } from './DemoContext';
 import styles from './DemoRoleSwitcher.module.css';
-import { UserCircle, Store, Shield } from 'lucide-react';
+import { UserCircle, Store } from 'lucide-react';
 
 function DemoRoleSwitcher() {
   const { currentRole, setCurrentRole } = useDemo();

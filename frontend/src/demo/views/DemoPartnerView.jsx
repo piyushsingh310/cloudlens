@@ -1,135 +1,119 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDemo } from '../DemoContext';
-import Card from '../../components/common/Card';
 import StatusBadge from '../../components/common/StatusBadge';
 import SafetyBadge from '../../components/common/SafetyBadge';
 import UploadDropzone from '../../components/media/UploadDropzone';
 import MediaLightbox from '../../components/media/MediaLightbox';
+import { validateClientImageFile, formatBytes } from '../../utils/mediaUtils';
 import styles from './DemoPartnerView.module.css';
 
 function DemoPartnerView() {
   const { demoMedia, demoPartners } = useDemo();
   const [selectedMedia, setSelectedMedia] = useState(null);
-  const [realUploadedMedia, setRealUploadedMedia] = useState([]);
-  
-  // Upload State
-  const [uploadStatus, setUploadStatus] = useState('READY'); // READY, REQUESTING, UPLOADING, ERROR
+  const [simulatedUploads, setSimulatedUploads] = useState([]);
+
+  // Simulated Upload State
+  const [uploadStatus, setUploadStatus] = useState('READY'); // READY, UPLOADING, ERROR
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadError, setUploadError] = useState(null);
   const [currentFile, setCurrentFile] = useState(null);
+  const timerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+      }
+    };
+  }, []);
 
   // Filter media for the first partner to simulate their dashboard
   const partnerId = demoPartners[0].id;
   const myMedia = demoMedia.filter(m => m.partnerId === partnerId);
-  
-  // Combine real uploaded media with static demo media
-  const displayMedia = [...realUploadedMedia, ...myMedia];
 
-  const handleFileSelected = async (file) => {
+  // Combine simulated uploads with static demo media
+  const displayMedia = [...simulatedUploads, ...myMedia];
+
+  const handleFileSelected = (file) => {
+    const validationError = validateClientImageFile(file);
+    if (validationError) {
+      setCurrentFile(file);
+      setUploadStatus('ERROR');
+      setUploadError(validationError);
+      return;
+    }
+
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+    }
+
     setCurrentFile(file);
     setUploadError(null);
-    setUploadStatus('REQUESTING');
-    setUploadProgress(0);
+    setUploadStatus('UPLOADING');
+    setUploadProgress(10);
 
-    try {
-      // STEP A: Request upload permission
-      const requestPayload = {
-        fileName: file.name,
-        fileType: file.type,
-        fileSize: file.size
-      };
+    let progress = 10;
+    timerRef.current = setInterval(() => {
+      progress = Math.min(progress + 30, 100);
+      setUploadProgress(progress);
 
-      const response = await fetch('http://localhost:8080/api/media/request-upload', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(requestPayload)
-      });
+      if (progress >= 100) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+        setUploadStatus('READY');
 
-      if (!response.ok) {
-        throw new Error('Failed to request upload from backend. Check if backend is running (CORS may be an issue).');
+        const simulatedMedia = {
+          id: `demo-${Date.now()}`,
+          originalName: file.name,
+          url: URL.createObjectURL(file),
+          status: 'PENDING',
+          safetyState: 'SAFE',
+          partnerId,
+          originalSize: formatBytes(file.size),
+          optimizedSize: null,
+          isRealUpload: false,
+          isSimulated: true,
+        };
+
+        setSimulatedUploads((prev) => [simulatedMedia, ...prev]);
+        setCurrentFile(null);
       }
+    }, 180);
+  };
 
-      const { uploadUrl, mediaId } = await response.json();
-
-      // STEP B & C: Direct browser -> S3 upload using XHR for progress
-      setUploadStatus('UPLOADING');
-      
-      const xhr = new XMLHttpRequest();
-      xhr.open('PUT', uploadUrl, true);
-      xhr.setRequestHeader('Content-Type', file.type);
-
-      xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable) {
-          const percentComplete = Math.round((e.loaded / e.total) * 100);
-          setUploadProgress(percentComplete);
-        }
-      };
-
-      xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          setUploadStatus('READY');
-          // Add to local UI as "PROCESSING" since backend pipeline isn't finished
-          const newMedia = {
-            id: mediaId || Date.now(),
-            originalName: file.name,
-            url: URL.createObjectURL(file), // temporary local URL for display
-            status: 'PROCESSING', // Backend Lambda not yet implemented
-            safetyState: 'SAFE', // Unknown yet
-            partnerId: partnerId,
-            originalSize: (file.size / (1024 * 1024)).toFixed(2) + ' MB',
-            optimizedSize: null,
-            isRealUpload: true
-          };
-          setRealUploadedMedia([newMedia, ...realUploadedMedia]);
-          setCurrentFile(null);
-        } else {
-          setUploadStatus('ERROR');
-          setUploadError('S3 Upload failed: ' + xhr.statusText);
-        }
-      };
-
-      xhr.onerror = () => {
-        setUploadStatus('ERROR');
-        setUploadError('Network error during S3 upload.');
-      };
-
-      xhr.send(file);
-
-    } catch (err) {
-      setUploadStatus('ERROR');
-      setUploadError(err.message);
-    }
+  const handleDemoDelete = (mediaId) => {
+    setSimulatedUploads((prev) => prev.filter((item) => item.id !== mediaId));
+    setSelectedMedia(null);
   };
 
   return (
     <div className={styles.container}>
       <div className={styles.header}>
-        <h1 className={styles.title}>Partner Dashboard</h1>
-        <p className={styles.subtitle}>Welcome back, {demoPartners[0].name}. Manage your media pipeline.</p>
+        <h1 className={styles.title}>Partner Dashboard (Demo)</h1>
+        <p className={styles.subtitle}>
+          Welcome back, {demoPartners[0].name}. Uploads here are simulated locally and do not use S3 storage.
+        </p>
       </div>
 
       <div className={styles.uploadSection}>
-        <UploadDropzone onFileSelected={handleFileSelected} disabled={uploadStatus === 'REQUESTING' || uploadStatus === 'UPLOADING'} />
-        
+        <UploadDropzone onFileSelected={handleFileSelected} disabled={uploadStatus === 'UPLOADING'} />
+
         {uploadStatus !== 'READY' && (
           <div className={styles.uploadProgressBox}>
             <div className={styles.uploadStatusHeader}>
               <span className={styles.uploadFilename}>{currentFile?.name}</span>
               <span className={styles.uploadStateText}>
-                {uploadStatus === 'REQUESTING' && 'Preparing upload...'}
-                {uploadStatus === 'UPLOADING' && `Uploading... ${uploadProgress}%`}
+                {uploadStatus === 'UPLOADING' && `Simulating upload... ${uploadProgress}%`}
                 {uploadStatus === 'ERROR' && 'Upload Failed'}
               </span>
             </div>
-            
+
             {uploadStatus === 'UPLOADING' && (
               <div className={styles.progressBarBg}>
                 <div className={styles.progressBarFill} style={{ width: `${uploadProgress}%` }}></div>
               </div>
             )}
-            
+
             {uploadError && (
               <div className={styles.uploadError}>
                 {uploadError}
@@ -142,7 +126,7 @@ function DemoPartnerView() {
 
       <div className={styles.historySection}>
         <h2 className={styles.sectionTitle}>Recent Uploads</h2>
-        
+
         <div className={styles.tableWrapper}>
           <table className={styles.table}>
             <thead>
@@ -155,17 +139,17 @@ function DemoPartnerView() {
             </thead>
             <tbody>
               {displayMedia.map(media => (
-                <tr key={media.id} className={`${styles.clickableRow} ${media.isRealUpload ? styles.realUploadRow : ''}`} onClick={() => setSelectedMedia(media)}>
+                <tr key={media.id} className={`${styles.clickableRow} ${media.isSimulated ? styles.realUploadRow : ''}`} onClick={() => setSelectedMedia(media)}>
                   <td className={styles.fileName}>
                     <div className={styles.fileThumbnail}>
                       <img src={media.url} alt="" className={media.safetyState === 'FLAGGED' ? styles.blurredImg : ''} />
                     </div>
                     {media.originalName}
-                    {media.isRealUpload && <span className={styles.realBadge}>Real Upload</span>}
+                    {media.isSimulated && <span className={styles.realBadge}>Simulated</span>}
                   </td>
                   <td><StatusBadge status={media.status} /></td>
                   <td>
-                    {media.isRealUpload ? <span className={styles.pendingSize}>Pending Check</span> : <SafetyBadge state={media.safetyState} />}
+                    {media.isSimulated ? <span className={styles.pendingSize}>Pending (Phase 4)</span> : <SafetyBadge state={media.safetyState} />}
                   </td>
                   <td>
                     {media.optimizedSize ? (
@@ -183,11 +167,13 @@ function DemoPartnerView() {
         </div>
       </div>
 
-      <MediaLightbox 
-        isOpen={!!selectedMedia} 
-        onClose={() => setSelectedMedia(null)} 
-        media={selectedMedia} 
-        role="PARTNER" 
+      <MediaLightbox
+        isOpen={!!selectedMedia}
+        onClose={() => setSelectedMedia(null)}
+        media={selectedMedia}
+        role="PARTNER"
+        isDemo
+        onDelete={handleDemoDelete}
       />
     </div>
   );

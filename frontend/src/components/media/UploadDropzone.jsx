@@ -43,7 +43,7 @@ function UploadDropzone({ onFileSelected, disabled }) {
         type="file" 
         ref={inputRef} 
         style={{ display: 'none' }} 
-        accept="image/*"
+        accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
         onChange={handleFileChange}
       />
       
@@ -51,7 +51,7 @@ function UploadDropzone({ onFileSelected, disabled }) {
         <UploadCloud size={32} className={styles.icon} />
       </div>
       <h3 className={styles.title}>Click to upload or drag and drop</h3>
-      <p className={styles.subtitle}>SVG, PNG, JPG or GIF (max. 10MB)</p>
+      <p className={styles.subtitle}>JPEG, JPG, PNG or WebP (max. 10 MiB)</p>
       
       <button className={styles.demoBtn} type="button" disabled={disabled}>Select File</button>
     </div>

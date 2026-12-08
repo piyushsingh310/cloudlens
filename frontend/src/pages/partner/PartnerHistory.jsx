@@ -1,21 +1,58 @@
-import { useState } from 'react';
-import { mockMedia, mockPartners } from '../../data/mockData';
+import { useEffect, useState } from 'react';
 import StatusBadge from '../../components/common/StatusBadge';
-import SafetyBadge from '../../components/common/SafetyBadge';
 import MediaLightbox from '../../components/media/MediaLightbox';
+import { api } from '../../services/api';
+import { formatBytes, mapMediaToViewItem } from '../../utils/mediaUtils';
 import styles from './PartnerHistory.module.css';
 
 function PartnerHistory() {
   const [selectedMedia, setSelectedMedia] = useState(null);
-  const partnerId = mockPartners[0].id;
-  const myMedia = mockMedia.filter(m => m.partnerId === partnerId);
+  const [myMedia, setMyMedia] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await api.get('/api/partner/media');
+        if (!cancelled) {
+          setMyMedia(Array.isArray(data) ? data.map(mapMediaToViewItem) : []);
+          setError('');
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.message || 'Unable to load upload history.');
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleDeleteMedia = async (mediaId) => {
+    await api.delete(`/api/media/${mediaId}`);
+    setMyMedia((prev) => prev.filter((item) => item.id !== mediaId));
+    setSelectedMedia(null);
+  };
 
   return (
     <div className={styles.container}>
       <div className={styles.header}>
         <h1 className={styles.title}>Media History</h1>
-        <p className={styles.subtitle}>All assets uploaded to CloudLens.</p>
+        <p className={styles.subtitle}>All assets uploaded from your CloudLens Partner account.</p>
       </div>
+
+      {error && (
+        <div style={{ marginBottom: '1rem', padding: '0.75rem 1rem', background: '#fef2f2', color: '#b91c1c', borderRadius: '8px' }}>
+          {error}
+        </div>
+      )}
 
       <div className={styles.tableWrapper}>
         <table className={styles.table}>
@@ -23,50 +60,54 @@ function PartnerHistory() {
             <tr>
               <th>File Name</th>
               <th>Upload Status</th>
-              <th>Content Safety</th>
+              <th>Original Size</th>
+              <th>Gallery</th>
               <th>Optimization</th>
             </tr>
           </thead>
           <tbody>
-            {myMedia.map(media => (
+            {!isLoading && myMedia.map((media) => (
               <tr key={media.id} className={styles.clickableRow} onClick={() => setSelectedMedia(media)}>
                 <td className={styles.fileName}>
                   <div className={styles.fileThumbnail}>
-                    <img 
-                      src={media.url} 
-                      alt="" 
-                      className={media.safetyState === 'FLAGGED' ? styles.blurredImg : ''} 
-                    />
+                    {media.url ? <img src={media.url} alt="" /> : null}
                   </div>
                   {media.originalName}
                 </td>
                 <td><StatusBadge status={media.status} /></td>
-                <td><SafetyBadge state={media.safetyState} /></td>
+                <td>{formatBytes(media.originalSizeBytes)}</td>
+                <td>{media.galleryName || <span className={styles.pendingSize}>Unassigned</span>}</td>
                 <td>
-                  {media.optimizedSize ? (
+                  {media.compressedSizeBytes != null ? (
                     <span className={styles.savings}>
-                      {media.originalSize} → {media.optimizedSize}
+                      {formatBytes(media.originalSizeBytes)} → {formatBytes(media.compressedSizeBytes)}
                     </span>
                   ) : (
-                    <span className={styles.pendingSize}>--</span>
+                    <span className={styles.pendingSize}>Pending (Phase 4)</span>
                   )}
                 </td>
               </tr>
             ))}
-            {myMedia.length === 0 && (
+            {isLoading && (
               <tr>
-                <td colSpan="4" className={styles.emptyState}>No media found.</td>
+                <td colSpan="5" className={styles.emptyState}>Loading media history...</td>
+              </tr>
+            )}
+            {!isLoading && myMedia.length === 0 && (
+              <tr>
+                <td colSpan="5" className={styles.emptyState}>No media found.</td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
 
-      <MediaLightbox 
-        isOpen={!!selectedMedia} 
-        onClose={() => setSelectedMedia(null)} 
-        media={selectedMedia} 
-        role="PARTNER" 
+      <MediaLightbox
+        isOpen={!!selectedMedia}
+        onClose={() => setSelectedMedia(null)}
+        media={selectedMedia}
+        role="PARTNER"
+        onDelete={handleDeleteMedia}
       />
     </div>
   );

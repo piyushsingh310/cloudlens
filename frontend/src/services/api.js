@@ -85,10 +85,20 @@ export async function apiRequest(endpoint, options = {}) {
     ...headers,
   };
 
+  const authHeaderEntry = Object.entries(requestHeaders).find(
+    ([key]) => key.toLowerCase() === 'authorization'
+  );
+  const hasAuthHeader = Boolean(authHeaderEntry);
+  let sentAuthToken = false;
+
   if (!skipAuth) {
     const token = getAuthToken();
-    if (token && !requestHeaders.Authorization) {
+    if (token && !hasAuthHeader) {
       requestHeaders.Authorization = `Bearer ${token}`;
+      sentAuthToken = true;
+    } else if (hasAuthHeader) {
+      const headerValue = authHeaderEntry[1];
+      sentAuthToken = typeof headerValue === 'string' && headerValue.trim().length > 0;
     }
   }
 
@@ -121,7 +131,7 @@ export async function apiRequest(endpoint, options = {}) {
   const data = await parseResponseBody(response);
 
   if (!response.ok) {
-    if (response.status === 401 && !skipAuth) {
+    if (response.status === 401 && sentAuthToken) {
       clearAuthStorage();
       if (unauthorizedHandler) {
         unauthorizedHandler();
