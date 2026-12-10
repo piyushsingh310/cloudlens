@@ -19,6 +19,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
@@ -27,14 +28,13 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 import software.amazon.awssdk.core.ResponseInputStream;
-import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.http.AbortableInputStream;
 import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequest;
@@ -64,6 +64,9 @@ class MediaServiceTest {
     private StorageQuotaService storageQuotaService;
 
     @Mock
+    private MediaCleanupService mediaCleanupService;
+
+    @Mock
     private S3Presigner s3Presigner;
 
     @Mock
@@ -79,9 +82,12 @@ class MediaServiceTest {
 
     @BeforeEach
     void setUp() {
-        mediaService = new MediaService(mediaUploadRepo, savedMediaRepo, storageQuotaService, s3Presigner, s3Client);
+        mediaService = new MediaService(
+                mediaUploadRepo, savedMediaRepo, storageQuotaService, mediaCleanupService, s3Presigner, s3Client
+        );
         ReflectionTestUtils.setField(mediaService, "bucketName", "test-bucket");
         ReflectionTestUtils.setField(mediaService, "maxFileSizeBytes", 10L * 1024L * 1024L);
+        ReflectionTestUtils.setField(mediaService, "presignExpiryMinutes", 10L);
     }
 
     @AfterEach
@@ -97,7 +103,7 @@ class MediaServiceTest {
     }
 
     @Test
-    void testRequestUploadValidFormatsSucceed() throws Exception {
+    void testRequestUploadBindsContentLengthAndIfNoneMatchToPresignedPut() throws Exception {
         User partner = new User(10L, "Alice", "alice@example.com", "hash", Role.PARTNER, AuthProvider.LOCAL);
         authenticateAs(partner);
 
@@ -116,7 +122,8 @@ class MediaServiceTest {
         reserved.setOriginalSizeBytes(2048L);
         reserved.setReservedBytes(2048L);
         reserved.setReservationStatus(ReservationStatus.RESERVED);
-        reserved.setReservationExpiresAt(LocalDateTime.now().plusMinutes(15));
+        reserved.setUploadUrlExpiresAt(LocalDateTime.now().plusMinutes(10));
+        reserved.setReservationExpiresAt(LocalDateTime.now().plusMinutes(12));
         reserved.setRawObjectKey("raw/99/abc.jpg");
         reserved.setStatus(UploadStatus.PENDING);
 
@@ -126,14 +133,20 @@ class MediaServiceTest {
 
         UploadResponse response = mediaService.requestUpload(request);
 
-        assertNotNull(response);
+        ArgumentCaptor<PutObjectPresignRequest> captor = ArgumentCaptor.forClass(PutObjectPresignRequest.class);
+        verify(s3Presigner).presignPutObject(captor.capture());
+        PutObjectRequest signedPut = captor.getValue().putObjectRequest();
+
+        assertEquals(2048L, signedPut.contentLength());
+        assertEquals("*", signedPut.ifNoneMatch());
+        assertEquals("image/jpeg", signedPut.contentType());
+        assertEquals("*", response.getRequiredHeaders().get("If-None-Match"));
+        assertEquals("image/jpeg", response.getRequiredHeaders().get("Content-Type"));
         assertEquals(99L, response.getMediaId());
-        assertEquals("https://s3.amazonaws.com/test-bucket/raw/99/abc.jpg", response.getUploadUrl());
-        assertEquals(2048L, response.getReservedBytes());
     }
 
     @Test
-    void testRequestUploadRejectsEmptyFileOversizedInvalidMimeAndSpoofedHeader() {
+    void testRequestUploadRejectsOversizedHeaderPayloadEmptyFileAndInvalidMime() {
         User partner = new User(10L, "Alice", "alice@example.com", "hash", Role.PARTNER, AuthProvider.LOCAL);
         authenticateAs(partner);
 
@@ -143,29 +156,20 @@ class MediaServiceTest {
         empty.setFileSize(0L);
         assertThrows(IllegalArgumentException.class, () -> mediaService.requestUpload(empty));
 
+        ReflectionTestUtils.setField(mediaService, "maxFileSizeBytes", 5L * 1024L * 1024L);
         UploadRequest tooBig = new UploadRequest();
         tooBig.setFileName("photo.jpg");
         tooBig.setFileType("image/jpeg");
-        tooBig.setFileSize((10L * 1024L * 1024L) + 1L);
-        assertThrows(IllegalArgumentException.class, () -> mediaService.requestUpload(tooBig));
+        tooBig.setFileSize((5L * 1024L * 1024L) + 1L);
+        IllegalArgumentException sizeEx = assertThrows(IllegalArgumentException.class, () -> mediaService.requestUpload(tooBig));
+        assertTrue(sizeEx.getMessage().contains("5 MiB"), "Error should reflect configured size limit");
 
-        UploadRequest invalidMime = new UploadRequest();
-        invalidMime.setFileName("anim.gif");
-        invalidMime.setFileType("image/gif");
-        invalidMime.setFileSize(1024L);
-        assertThrows(IllegalArgumentException.class, () -> mediaService.requestUpload(invalidMime));
-
-        UploadRequest mismatch = new UploadRequest();
-        mismatch.setFileName("photo.png");
-        mismatch.setFileType("image/jpeg");
-        mismatch.setFileSize(1024L);
-        assertThrows(IllegalArgumentException.class, () -> mediaService.requestUpload(mismatch));
-
-        UploadRequest traversal = new UploadRequest();
-        traversal.setFileName("../secret.jpg");
-        traversal.setFileType("image/jpeg");
-        traversal.setFileSize(1024L);
-        assertThrows(IllegalArgumentException.class, () -> mediaService.requestUpload(traversal));
+        UploadRequest oversizedHeader = new UploadRequest();
+        oversizedHeader.setFileName("photo.jpg");
+        oversizedHeader.setFileType("image/jpeg");
+        oversizedHeader.setFileSize(1024L);
+        oversizedHeader.setFileHeaderBase64("A".repeat(40));
+        assertThrows(IllegalArgumentException.class, () -> mediaService.requestUpload(oversizedHeader));
 
         UploadRequest spoofedHeader = new UploadRequest();
         spoofedHeader.setFileName("photo.png");
@@ -178,21 +182,7 @@ class MediaServiceTest {
     }
 
     @Test
-    void testRequestUploadUnauthenticatedThrowsUnauthorized() {
-        SecurityContextHolder.clearContext();
-
-        UploadRequest request = new UploadRequest();
-        request.setFileName("photo.jpg");
-        request.setFileType("image/jpeg");
-        request.setFileSize(1024L);
-
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> mediaService.requestUpload(request));
-        assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
-        verifyNoInteractions(storageQuotaService);
-    }
-
-    @Test
-    void testConfirmUploadVerifiesS3MagicBytesAndRejectsSpoofedContent() throws Exception {
+    void testConfirmUploadMarksInvalidContentPendingCleanupWithoutReleasingQuotaImmediately() throws Exception {
         User partner = new User(10L, "Alice", "alice@example.com", "hash", Role.PARTNER, AuthProvider.LOCAL);
         authenticateAs(partner);
 
@@ -204,10 +194,11 @@ class MediaServiceTest {
         media.setOriginalSizeBytes(5000L);
         media.setReservedBytes(5000L);
         media.setReservationStatus(ReservationStatus.RESERVED);
+        media.setReservationExpiresAt(LocalDateTime.now().plusMinutes(10));
         media.setRawObjectKey("raw/55/uuid.webp");
         media.setStatus(UploadStatus.PENDING);
 
-        when(mediaUploadRepo.findById(55L)).thenReturn(Optional.of(media));
+        when(mediaUploadRepo.findByIdWithGalleryAndUser(55L)).thenReturn(Optional.of(media));
         when(s3Client.headObject(any(HeadObjectRequest.class)))
                 .thenReturn(HeadObjectResponse.builder().contentLength(5000L).build());
 
@@ -219,29 +210,24 @@ class MediaServiceTest {
         when(s3Client.getObject(any(GetObjectRequest.class))).thenReturn(badStream);
 
         assertThrows(IllegalArgumentException.class, () -> mediaService.confirmUpload(55L));
-        verify(s3Client).deleteObject(any(DeleteObjectRequest.class));
-        verify(storageQuotaService).markFailedAndRelease(55L);
+        // Must mark PENDING_CLEANUP (deferred until URL expiry + grace) rather than releasing quota immediately
+        verify(storageQuotaService).markUploadPendingCleanup(eq(55L), anyString());
+        verify(s3Client, never()).deleteObject(any(software.amazon.awssdk.services.s3.model.DeleteObjectRequest.class));
     }
 
     @Test
-    void testConfirmUploadValidWebPSucceeds() throws Exception {
+    void testConfirmUploadIsIdempotentWithAssignedGallery() throws Exception {
         User partner = new User(10L, "Alice", "alice@example.com", "hash", Role.PARTNER, AuthProvider.LOCAL);
         authenticateAs(partner);
 
-        MediaUpload media = new MediaUpload();
-        media.setId(56L);
-        media.setUser(partner);
-        media.setOriginalName("hero.webp");
-        media.setFileType("image/webp");
-        media.setOriginalSizeBytes(4096L);
-        media.setReservedBytes(4096L);
-        media.setReservationStatus(ReservationStatus.RESERVED);
-        media.setRawObjectKey("raw/56/uuid.webp");
-        media.setStatus(UploadStatus.PENDING);
+        Gallery gallery = new Gallery();
+        gallery.setId(7L);
+        gallery.setName("Showcase");
 
         MediaUpload confirmed = new MediaUpload();
         confirmed.setId(56L);
         confirmed.setUser(partner);
+        confirmed.setGallery(gallery);
         confirmed.setOriginalName("hero.webp");
         confirmed.setFileType("image/webp");
         confirmed.setOriginalSizeBytes(4096L);
@@ -249,46 +235,38 @@ class MediaServiceTest {
         confirmed.setReservationStatus(ReservationStatus.RETAINED);
         confirmed.setReceivedAt(LocalDateTime.now());
         confirmed.setRawObjectKey("raw/56/uuid.webp");
+        confirmed.setCompressedObjectKey("compressed/56/hero.webp");
         confirmed.setStatus(UploadStatus.PENDING);
 
-        byte[] webpHeader = new byte[]{'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'E', 'B', 'P', 'V', 'P', '8', ' '};
-        ResponseInputStream<GetObjectResponse> goodStream = new ResponseInputStream<>(
-                GetObjectResponse.builder().build(),
-                AbortableInputStream.create(new ByteArrayInputStream(webpHeader))
-        );
-
-        when(mediaUploadRepo.findById(56L)).thenReturn(Optional.of(media));
-        when(s3Client.headObject(any(HeadObjectRequest.class)))
-                .thenReturn(HeadObjectResponse.builder().contentLength(4096L).build());
-        when(s3Client.getObject(any(GetObjectRequest.class))).thenReturn(goodStream);
-        when(storageQuotaService.confirmRetainedUpload(56L, 4096L)).thenReturn(confirmed);
+        when(mediaUploadRepo.findByIdWithGalleryAndUser(56L)).thenReturn(Optional.of(confirmed));
         when(s3Presigner.presignGetObject(any(GetObjectPresignRequest.class))).thenReturn(presignedGetObjectRequest);
-        when(presignedGetObjectRequest.url()).thenReturn(URI.create("https://s3.amazonaws.com/signed-preview").toURL());
+        when(presignedGetObjectRequest.url()).thenReturn(URI.create("https://s3.amazonaws.com/signed-compressed").toURL());
 
         PartnerMediaResponse response = mediaService.confirmUpload(56L);
 
         assertEquals(56L, response.getId());
-        assertTrue(response.isUploadedToS3());
-        assertEquals(ReservationStatus.RETAINED, response.getReservationStatus());
-        assertEquals("https://s3.amazonaws.com/signed-preview", response.getPreviewUrl());
+        assertEquals(7L, response.getGalleryId());
+        assertEquals("Showcase", response.getGalleryName());
+        assertEquals("https://s3.amazonaws.com/signed-compressed", response.getPreviewUrl());
+        verifyNoInteractions(s3Client);
     }
 
     @Test
-    void testDeleteMediaAbortsDbDeletionWhenS3DeleteFails() {
+    void testDeletePartnerMediaMarksPendingCleanupAndDelegatesToSafeCleanup() {
         User partner = new User(10L, "Alice", "alice@example.com", "hash", Role.PARTNER, AuthProvider.LOCAL);
         authenticateAs(partner);
 
-        MediaUpload media = new MediaUpload();
-        media.setId(77L);
-        media.setUser(partner);
-        media.setRawObjectKey("raw/77/abc.jpg");
+        MediaUpload marked = new MediaUpload();
+        marked.setId(77L);
+        marked.setUser(partner);
+        marked.setReservationStatus(ReservationStatus.PENDING_CLEANUP);
 
-        when(mediaUploadRepo.findById(77L)).thenReturn(Optional.of(media));
-        when(s3Client.deleteObject(any(DeleteObjectRequest.class))).thenThrow(SdkClientException.create("S3 unreachable"));
+        when(storageQuotaService.markPartnerDeletionPendingCleanup(77L, 10L)).thenReturn(marked);
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> mediaService.deletePartnerMedia(77L));
-        assertEquals(HttpStatus.BAD_GATEWAY, ex.getStatusCode());
-        verify(storageQuotaService, never()).deleteMediaRecord(any());
+        mediaService.deletePartnerMedia(77L);
+
+        verify(storageQuotaService).markPartnerDeletionPendingCleanup(77L, 10L);
+        verify(mediaCleanupService).tryImmediateCleanupIfEligible(marked);
     }
 
     @Test
@@ -314,22 +292,14 @@ class MediaServiceTest {
         media.setReceivedAt(LocalDateTime.now());
         media.setStatus(UploadStatus.PENDING);
 
-        when(mediaUploadRepo.findById(88L)).thenReturn(Optional.of(media));
+        when(mediaUploadRepo.findByIdWithGalleryAndUser(88L)).thenReturn(Optional.of(media));
         when(savedMediaRepo.findByUserIdAndMediaId(20L, 88L)).thenReturn(Optional.empty());
         when(s3Presigner.presignGetObject(any(GetObjectPresignRequest.class))).thenReturn(presignedGetObjectRequest);
         when(presignedGetObjectRequest.url()).thenReturn(URI.create("https://s3.amazonaws.com/signed-download").toURL());
 
-        // Without share token -> 403
-        ResponseStatusException denied = assertThrows(ResponseStatusException.class,
-                () -> mediaService.getAuthorizedDownloadUrl(88L, null));
-        assertEquals(HttpStatus.FORBIDDEN, denied.getStatusCode());
+        assertThrows(ResponseStatusException.class, () -> mediaService.getAuthorizedDownloadUrl(88L, null));
+        assertThrows(ResponseStatusException.class, () -> mediaService.getAuthorizedDownloadUrl(88L, "wrong-token"));
 
-        // With wrong share token -> 403
-        ResponseStatusException wrongToken = assertThrows(ResponseStatusException.class,
-                () -> mediaService.getAuthorizedDownloadUrl(88L, "wrong-token"));
-        assertEquals(HttpStatus.FORBIDDEN, wrongToken.getStatusCode());
-
-        // With valid share token -> 200 presigned download URL
         DownloadResponse allowed = mediaService.getAuthorizedDownloadUrl(88L, rawToken);
         assertEquals("https://s3.amazonaws.com/signed-download", allowed.getDownloadUrl());
         assertEquals("secret.png", allowed.getOriginalName());

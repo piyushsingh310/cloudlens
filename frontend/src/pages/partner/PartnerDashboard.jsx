@@ -39,7 +39,7 @@ function PartnerDashboard() {
       <div className={styles.header}>
         <div>
           <h1 className={styles.title}>Dashboard</h1>
-          <p className={styles.subtitle}>Real-time overview of your uploads and global storage quota.</p>
+          <p className={styles.subtitle}>Real-time overview of your uploads and storage usage.</p>
         </div>
         <Link to="/partner/upload">
           <Button>Upload Media</Button>
@@ -52,6 +52,12 @@ function PartnerDashboard() {
         </div>
       )}
 
+      {!isLoading && stats && stats.quotaAccountingReliable === false && (
+        <div style={{ marginBottom: '1.25rem', padding: '0.75rem 1rem', background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', borderRadius: '8px', fontSize: '0.9rem' }}>
+          Global storage quota accounting is provisional: {stats.unreconciledLegacyCount} legacy media record(s) have not yet been reconciled against S3.
+        </div>
+      )}
+
       <div className={styles.grid}>
         <Card className={styles.statCard}>
           <span className={styles.label}>Total Uploads</span>
@@ -59,7 +65,7 @@ function PartnerDashboard() {
         </Card>
 
         <Card className={styles.statCard}>
-          <span className={styles.label}>Confirmed in S3</span>
+          <span className={styles.label}>Successfully Uploaded</span>
           <span className={styles.value}>{isLoading ? '...' : (stats?.receivedUploads ?? 0)}</span>
         </Card>
 
@@ -76,15 +82,6 @@ function PartnerDashboard() {
         <Card className={styles.statCard}>
           <span className={styles.label}>Your Upload Volume</span>
           <span className={styles.value}>{isLoading ? '...' : formatBytes(stats?.totalOriginalSizeBytes ?? 0)}</span>
-        </Card>
-
-        <Card className={`${styles.statCard} ${styles.successCard}`}>
-          <span className={styles.label}>Global Quota Used</span>
-          <span className={styles.value}>
-            {isLoading
-              ? '...'
-              : `${formatBytes(stats?.globalStorageUsedBytes ?? 0)} / ${formatBytes(stats?.globalStorageQuotaBytes ?? 524288000)}`}
-          </span>
         </Card>
 
         <Card className={styles.statCard}>

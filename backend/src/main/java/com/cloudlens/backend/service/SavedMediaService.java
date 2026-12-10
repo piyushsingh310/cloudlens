@@ -53,7 +53,7 @@ public class SavedMediaService {
         MediaUpload media = mediaUploadRepository.findById(mediaId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Media not found"));
 
-        if (media.getReceivedAt() == null || media.getStatus() == UploadStatus.FAILED) {
+        if (media.getDeletedAt() != null || media.getReceivedAt() == null || media.getStatus() == UploadStatus.FAILED) {
             throw new IllegalArgumentException("This media cannot be saved.");
         }
 
@@ -103,7 +103,8 @@ public class SavedMediaService {
 
     private boolean isSavedEntryStillAuthorized(SavedMedia saved) {
         MediaUpload media = saved.getMedia();
-        if (media == null || media.getReceivedAt() == null || media.getStatus() == UploadStatus.FAILED) {
+        if (media == null || media.getDeletedAt() != null
+                || media.getReceivedAt() == null || media.getStatus() == UploadStatus.FAILED) {
             return false;
         }
         Gallery gallery = media.getGallery();

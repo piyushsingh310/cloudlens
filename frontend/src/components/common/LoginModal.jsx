@@ -1,21 +1,24 @@
 import { X } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import Button from './Button';
 import styles from './LoginModal.module.css';
 
 function LoginModal({ isOpen, onClose, title = "Sign in to continue", message = "Create an account or sign in to save and access your CloudLens media." }) {
   const navigate = useNavigate();
+  const location = useLocation();
 
   if (!isOpen) return null;
 
+  const returnTo = `${location.pathname}${location.search}${location.hash}`;
+
   const handleLoginClick = () => {
     onClose();
-    navigate('/login');
+    navigate('/login', { state: { from: returnTo } });
   };
 
   const handleSignupClick = () => {
     onClose();
-    navigate('/signup');
+    navigate('/signup', { state: { from: returnTo } });
   };
 
   return (

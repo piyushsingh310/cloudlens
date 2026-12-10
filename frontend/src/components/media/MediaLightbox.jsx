@@ -89,7 +89,7 @@ function MediaLightbox({
     setActionError('');
     setIsBusy(true);
     try {
-      await toggleSavedMedia(media.id, shareToken);
+      await toggleSavedMedia(media, shareToken);
     } catch (err) {
       setActionError(err.message || 'Unable to update saved status.');
     } finally {

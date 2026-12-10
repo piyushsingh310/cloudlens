@@ -1,12 +1,14 @@
 package com.cloudlens.backend.dto;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 
 public class UploadResponse {
     private long mediaId;
     private String uploadUrl;
     private long reservedBytes;
     private LocalDateTime expiresAt;
+    private Map<String, String> requiredHeaders;
 
     public long getMediaId() {
         return mediaId;
@@ -38,5 +40,13 @@ public class UploadResponse {
 
     public void setExpiresAt(LocalDateTime expiresAt) {
         this.expiresAt = expiresAt;
+    }
+
+    public Map<String, String> getRequiredHeaders() {
+        return requiredHeaders;
+    }
+
+    public void setRequiredHeaders(Map<String, String> requiredHeaders) {
+        this.requiredHeaders = requiredHeaders;
     }
 }

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   api,
   TOKEN_STORAGE_KEY,
@@ -46,41 +46,69 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(loadStoredUser);
   const [savedMediaIds, setSavedMediaIds] = useState(new Set());
   const [savedMediaItems, setSavedMediaItems] = useState([]);
+  const sessionEpochRef = useRef(0);
+  const inFlightSavedRef = useRef(null);
+
+  const resetSavedState = useCallback(() => {
+    inFlightSavedRef.current = null;
+    setSavedMediaIds(new Set());
+    setSavedMediaItems([]);
+  }, []);
 
   const refreshSavedMedia = useCallback(async () => {
-    try {
-      const items = await api.get('/api/saved');
-      const mapped = Array.isArray(items) ? items.map(mapMediaToViewItem) : [];
-      setSavedMediaItems(mapped);
-      setSavedMediaIds(new Set(mapped.map((item) => item.id)));
-    } catch {
-      // Keep current state on transient fetch error; 401 handler clears session if expired.
+    if (inFlightSavedRef.current) {
+      return inFlightSavedRef.current;
     }
+    const requestEpoch = sessionEpochRef.current;
+    const promise = (async () => {
+      try {
+        const items = await api.get('/api/saved');
+        if (requestEpoch !== sessionEpochRef.current) {
+          return [];
+        }
+        const mapped = Array.isArray(items) ? items.map(mapMediaToViewItem) : [];
+        setSavedMediaItems(mapped);
+        setSavedMediaIds(new Set(mapped.map((item) => item.id)));
+        return mapped;
+      } catch {
+        return [];
+      } finally {
+        if (requestEpoch === sessionEpochRef.current) {
+          inFlightSavedRef.current = null;
+        }
+      }
+    })();
+
+    inFlightSavedRef.current = promise;
+    return promise;
   }, []);
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
+      sessionEpochRef.current += 1;
       setUser(null);
-      setSavedMediaIds(new Set());
-      setSavedMediaItems([]);
+      resetSavedState();
     });
     return () => setUnauthorizedHandler(null);
-  }, []);
+  }, [resetSavedState]);
 
   useEffect(() => {
     if (user?.role !== 'CUSTOMER') {
       return undefined;
     }
+    const requestEpoch = sessionEpochRef.current;
     let cancelled = false;
     (async () => {
       try {
         const items = await api.get('/api/saved');
-        if (cancelled) return;
+        if (cancelled || requestEpoch !== sessionEpochRef.current) {
+          return;
+        }
         const mapped = Array.isArray(items) ? items.map(mapMediaToViewItem) : [];
         setSavedMediaItems(mapped);
         setSavedMediaIds(new Set(mapped.map((item) => item.id)));
       } catch {
-        // Ignore transient failure
+        // Handled cleanly; 401 handler clears stale sessions
       }
     })();
     return () => {
@@ -92,6 +120,8 @@ export function AuthProvider({ children }) {
     if (!authResponse?.token) {
       throw new Error('Authentication response did not include a token.');
     }
+    sessionEpochRef.current += 1;
+    resetSavedState();
     const userData = mapAuthResponseToUser(authResponse);
     sessionStorage.setItem(TOKEN_STORAGE_KEY, authResponse.token);
     sessionStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userData));
@@ -127,22 +157,29 @@ export function AuthProvider({ children }) {
   };
 
   const logout = () => {
+    sessionEpochRef.current += 1;
     clearAuthStorage();
     setUser(null);
-    setSavedMediaIds(new Set());
-    setSavedMediaItems([]);
+    resetSavedState();
   };
 
   const activeSavedIds = user?.role === 'CUSTOMER' ? savedMediaIds : EMPTY_SAVED_SET;
   const activeSavedItems = user?.role === 'CUSTOMER' ? savedMediaItems : [];
 
-  const toggleSavedMedia = async (mediaId, shareToken = null) => {
+  const toggleSavedMedia = async (mediaOrId, shareToken = null) => {
     if (!user || user.role !== 'CUSTOMER') {
       return;
     }
+    const isObj = mediaOrId && typeof mediaOrId === 'object';
+    const mediaId = isObj ? mediaOrId.id : mediaOrId;
+    const requestEpoch = sessionEpochRef.current;
+
     const isCurrentlySaved = savedMediaIds.has(mediaId);
     if (isCurrentlySaved) {
       await api.delete(`/api/saved/${mediaId}`);
+      if (requestEpoch !== sessionEpochRef.current) {
+        return;
+      }
       setSavedMediaIds((prev) => {
         const next = new Set(prev);
         next.delete(mediaId);
@@ -152,12 +189,20 @@ export function AuthProvider({ children }) {
     } else {
       const query = shareToken ? `?shareToken=${encodeURIComponent(shareToken)}` : '';
       await api.post(`/api/saved/${mediaId}${query}`);
+      if (requestEpoch !== sessionEpochRef.current) {
+        return;
+      }
       setSavedMediaIds((prev) => {
         const next = new Set(prev);
         next.add(mediaId);
         return next;
       });
-      await refreshSavedMedia();
+      if (isObj) {
+        const mapped = mapMediaToViewItem(mediaOrId);
+        setSavedMediaItems((prev) => [mapped, ...prev.filter((item) => item.id !== mediaId)]);
+      } else {
+        await refreshSavedMedia();
+      }
     }
   };
 

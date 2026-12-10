@@ -10,6 +10,8 @@ public class PartnerStatsResponse {
     private long globalStorageUsedBytes;
     private long globalStorageQuotaBytes;
     private long globalStorageRemainingBytes;
+    private boolean quotaAccountingReliable;
+    private long unreconciledLegacyCount;
 
     // Phase 4 fields remain null until automated processing is implemented
     private Long processedImages;
@@ -87,6 +89,22 @@ public class PartnerStatsResponse {
 
     public void setGlobalStorageRemainingBytes(long globalStorageRemainingBytes) {
         this.globalStorageRemainingBytes = globalStorageRemainingBytes;
+    }
+
+    public boolean isQuotaAccountingReliable() {
+        return quotaAccountingReliable;
+    }
+
+    public void setQuotaAccountingReliable(boolean quotaAccountingReliable) {
+        this.quotaAccountingReliable = quotaAccountingReliable;
+    }
+
+    public long getUnreconciledLegacyCount() {
+        return unreconciledLegacyCount;
+    }
+
+    public void setUnreconciledLegacyCount(long unreconciledLegacyCount) {
+        this.unreconciledLegacyCount = unreconciledLegacyCount;
     }
 
     public Long getProcessedImages() {

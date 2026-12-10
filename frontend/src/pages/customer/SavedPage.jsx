@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Navigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import MediaLightbox from '../../components/media/MediaLightbox';
@@ -7,14 +7,8 @@ import Button from '../../components/common/Button';
 import styles from './SavedPage.module.css';
 
 function SavedPage() {
-  const { user, savedMediaItems, refreshSavedMedia } = useAuth();
+  const { user, savedMediaItems } = useAuth();
   const [selectedMedia, setSelectedMedia] = useState(null);
-
-  useEffect(() => {
-    if (user?.role === 'CUSTOMER') {
-      refreshSavedMedia();
-    }
-  }, [user?.role, refreshSavedMedia]);
 
   if (!user || user.role !== 'CUSTOMER') {
     return <Navigate to="/login" replace />;

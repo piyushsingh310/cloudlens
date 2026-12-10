@@ -327,11 +327,19 @@ class PartnerAndCustomerFlowIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].id", hasItem((int) publicMediaId)));
 
-        // Partner A deletes own media cleanly (calls S3 delete + cleans DB)
+        // Partner A deletes own media: immediately disappears from partner history & customer downloads,
+        // while staying PENDING_CLEANUP until upload URL + grace expires.
         mockMvc.perform(delete("/api/media/" + publicMediaId)
                         .header("Authorization", "Bearer " + tokenPartnerA))
                 .andExpect(status().isNoContent());
-        createdMediaIds.remove(publicMediaId);
-        verify(s3Client, atLeastOnce()).deleteObject(any(DeleteObjectRequest.class));
+
+        mockMvc.perform(get("/api/partner/media")
+                        .header("Authorization", "Bearer " + tokenPartnerA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", not(hasItem((int) publicMediaId))));
+
+        mockMvc.perform(get("/api/media/" + publicMediaId + "/download")
+                        .header("Authorization", "Bearer " + tokenPartnerA))
+                .andExpect(status().isNotFound());
     }
 }

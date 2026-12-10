@@ -26,7 +26,6 @@ import org.springframework.web.server.ResponseStatusException;
 import software.amazon.awssdk.core.ResponseInputStream;
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
@@ -42,7 +41,10 @@ import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignReques
 
 import java.io.IOException;
 import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class MediaService {
@@ -52,6 +54,7 @@ public class MediaService {
     private final MediaUploadRepository mediaUploadRepo;
     private final SavedMediaRepository savedMediaRepo;
     private final StorageQuotaService storageQuotaService;
+    private final MediaCleanupService mediaCleanupService;
     private final S3Presigner s3Presigner;
     private final S3Client s3Client;
 
@@ -61,14 +64,19 @@ public class MediaService {
     @Value("${cloudlens.upload.max-file-size-bytes:10485760}")
     private long maxFileSizeBytes;
 
+    @Value("${cloudlens.upload.presign-expiry-minutes:10}")
+    private long presignExpiryMinutes;
+
     public MediaService(MediaUploadRepository mediaUploadRepo,
                         SavedMediaRepository savedMediaRepo,
                         StorageQuotaService storageQuotaService,
+                        MediaCleanupService mediaCleanupService,
                         S3Presigner s3Presigner,
                         S3Client s3Client) {
         this.mediaUploadRepo = mediaUploadRepo;
         this.savedMediaRepo = savedMediaRepo;
         this.storageQuotaService = storageQuotaService;
+        this.mediaCleanupService = mediaCleanupService;
         this.s3Presigner = s3Presigner;
         this.s3Client = s3Client;
     }
@@ -96,27 +104,38 @@ public class MediaService {
         MediaUpload savedMedia = storageQuotaService.reserveUpload(authenticatedUserId, metadata);
 
         try {
+            // Cryptographically bind Content-Length and If-None-Match: * into the SigV4 signature
+            // so S3 itself rejects mismatched payload sizes and overwrites/URL reuse.
             PutObjectRequest putObjectRequest = PutObjectRequest.builder()
                     .bucket(bucketName)
                     .key(savedMedia.getRawObjectKey())
                     .contentType(metadata.canonicalMimeType())
+                    .contentLength(metadata.fileSize())
+                    .ifNoneMatch("*")
                     .build();
 
             PutObjectPresignRequest presignRequest = PutObjectPresignRequest.builder()
-                    .signatureDuration(Duration.ofMinutes(10))
+                    .signatureDuration(Duration.ofMinutes(presignExpiryMinutes))
                     .putObjectRequest(putObjectRequest)
                     .build();
 
             PresignedPutObjectRequest presignedRequest = s3Presigner.presignPutObject(presignRequest);
 
+            Map<String, String> requiredHeaders = new LinkedHashMap<>();
+            requiredHeaders.put("Content-Type", metadata.canonicalMimeType());
+            requiredHeaders.put("If-None-Match", "*");
+
             UploadResponse response = new UploadResponse();
             response.setMediaId(savedMedia.getId());
             response.setUploadUrl(presignedRequest.url().toString());
             response.setReservedBytes(savedMedia.getReservedBytes());
-            response.setExpiresAt(savedMedia.getReservationExpiresAt());
+            response.setExpiresAt(savedMedia.getUploadUrlExpiresAt() != null
+                    ? savedMedia.getUploadUrlExpiresAt()
+                    : savedMedia.getReservationExpiresAt());
+            response.setRequiredHeaders(requiredHeaders);
             return response;
         } catch (RuntimeException ex) {
-            storageQuotaService.markFailedAndRelease(savedMedia.getId());
+            storageQuotaService.releaseImmediatePresignFailure(savedMedia.getId());
             throw ex;
         }
     }
@@ -124,19 +143,36 @@ public class MediaService {
     public PartnerMediaResponse confirmUpload(Long mediaId) {
         Long authenticatedUserId = AuthenticatedUserHelper.requireAuthenticatedUserId();
 
-        MediaUpload media = mediaUploadRepo.findById(mediaId)
+        MediaUpload media = mediaUploadRepo.findByIdWithGalleryAndUser(mediaId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Media not found"));
 
         if (!media.getUser().getId().equals(authenticatedUserId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have permission to confirm this upload.");
         }
 
+        if (media.getDeletedAt() != null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Media not found");
+        }
+
         if (media.getReservationStatus() == ReservationStatus.RETAINED && media.getReceivedAt() != null) {
             return toPartnerMediaResponse(media);
         }
 
-        if (media.getStatus() == UploadStatus.FAILED || media.getReservationStatus() == ReservationStatus.RELEASED) {
-            throw new IllegalArgumentException("Upload reservation is no longer active.");
+        LocalDateTime now = LocalDateTime.now();
+        if (media.getCleanupLeaseUntil() != null && media.getCleanupLeaseUntil().isAfter(now)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Upload cleanup is currently in progress. Please start a new upload."
+            );
+        }
+
+        if (media.getReservationStatus() != ReservationStatus.RESERVED) {
+            throw new IllegalArgumentException("Upload reservation has expired or is pending cleanup.");
+        }
+
+        if (media.getReservationExpiresAt() != null && media.getReservationExpiresAt().isBefore(now)) {
+            storageQuotaService.transitionExpiredReservations();
+            throw new IllegalArgumentException("Upload reservation has expired. Please start a new upload.");
         }
 
         HeadObjectResponse head;
@@ -156,13 +192,21 @@ public class MediaService {
 
         long actualSize = head.contentLength() != null ? head.contentLength() : 0L;
         if (actualSize <= 0 || actualSize > maxFileSizeBytes) {
-            cleanupInvalidS3Object(media);
-            throw new IllegalArgumentException("Uploaded file size is invalid or exceeds 10 MiB.");
+            storageQuotaService.markUploadPendingCleanup(
+                    mediaId,
+                    "Invalid uploaded size: " + actualSize + " bytes"
+            );
+            throw new IllegalArgumentException(
+                    "Uploaded file size is invalid or exceeds " + ImageValidationUtil.formatSizeLimit(maxFileSizeBytes) + "."
+            );
         }
 
         byte[] magicHeader = readObjectHeaderBytes(media.getRawObjectKey());
         if (!ImageValidationUtil.hasValidMagicBytes(magicHeader, media.getFileType())) {
-            cleanupInvalidS3Object(media);
+            storageQuotaService.markUploadPendingCleanup(
+                    mediaId,
+                    "Magic bytes mismatch for declared MIME type " + media.getFileType()
+            );
             throw new IllegalArgumentException("Uploaded file content does not match a valid JPEG, PNG, or WebP image.");
         }
 
@@ -170,7 +214,7 @@ public class MediaService {
             MediaUpload confirmed = storageQuotaService.confirmRetainedUpload(mediaId, actualSize);
             return toPartnerMediaResponse(confirmed);
         } catch (StorageQuotaExceededException ex) {
-            cleanupInvalidS3Object(media);
+            storageQuotaService.markUploadPendingCleanup(mediaId, ex.getMessage());
             throw ex;
         }
     }
@@ -190,20 +234,23 @@ public class MediaService {
         long globalUsed = storageQuotaService.getGlobalUsedBytes();
         long globalQuota = storageQuotaService.getGlobalQuotaBytes();
         long globalRemaining = Math.max(0L, globalQuota - globalUsed);
+        long unreconciledCount = mediaUploadRepo.countUnreconciledLegacyRecords();
 
         PartnerStatsResponse stats = new PartnerStatsResponse();
-        stats.setTotalUploads(mediaUploadRepo.countByUserId(authenticatedUserId));
-        stats.setPendingUploads(mediaUploadRepo.countByUserIdAndStatus(authenticatedUserId, UploadStatus.PENDING));
-        stats.setFailedUploads(mediaUploadRepo.countByUserIdAndStatus(authenticatedUserId, UploadStatus.FAILED));
-        stats.setReceivedUploads(mediaUploadRepo.countByUserIdAndReceivedAtIsNotNull(authenticatedUserId));
+        stats.setTotalUploads(mediaUploadRepo.countByUserIdAndDeletedAtIsNull(authenticatedUserId));
+        stats.setPendingUploads(mediaUploadRepo.countByUserIdAndDeletedAtIsNullAndStatus(authenticatedUserId, UploadStatus.PENDING));
+        stats.setFailedUploads(mediaUploadRepo.countByUserIdAndDeletedAtIsNullAndStatus(authenticatedUserId, UploadStatus.FAILED));
+        stats.setReceivedUploads(mediaUploadRepo.countByUserIdAndDeletedAtIsNullAndReceivedAtIsNotNull(authenticatedUserId));
         stats.setTotalOriginalSizeBytes(mediaUploadRepo.sumConfirmedOriginalSizeBytesByUserId(authenticatedUserId));
         stats.setPartnerReservedBytes(mediaUploadRepo.sumReservedBytesByUserIdAndStatuses(
                 authenticatedUserId,
-                List.of(ReservationStatus.RESERVED, ReservationStatus.RETAINED)
+                List.of(ReservationStatus.RESERVED, ReservationStatus.RETAINED, ReservationStatus.PENDING_CLEANUP)
         ));
         stats.setGlobalStorageUsedBytes(globalUsed);
         stats.setGlobalStorageQuotaBytes(globalQuota);
         stats.setGlobalStorageRemainingBytes(globalRemaining);
+        stats.setUnreconciledLegacyCount(unreconciledCount);
+        stats.setQuotaAccountingReliable(unreconciledCount == 0);
 
         // Phase 4 fields intentionally left null until automated pipeline exists
         stats.setProcessedImages(null);
@@ -217,8 +264,12 @@ public class MediaService {
     public DownloadResponse getAuthorizedDownloadUrl(Long mediaId, String shareToken) {
         Long authenticatedUserId = AuthenticatedUserHelper.requireAuthenticatedUserId();
 
-        MediaUpload media = mediaUploadRepo.findById(mediaId)
+        MediaUpload media = mediaUploadRepo.findByIdWithGalleryAndUser(mediaId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Media not found"));
+
+        if (media.getDeletedAt() != null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Media not found");
+        }
 
         if (media.getReceivedAt() == null || media.getStatus() == UploadStatus.FAILED) {
             throw new IllegalArgumentException("Media is not available for download.");
@@ -252,16 +303,10 @@ public class MediaService {
 
     public void deletePartnerMedia(Long mediaId) {
         Long authenticatedUserId = AuthenticatedUserHelper.requireAuthenticatedUserId();
-
-        MediaUpload media = mediaUploadRepo.findById(mediaId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Media not found"));
-
-        if (!media.getUser().getId().equals(authenticatedUserId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have permission to delete this media.");
-        }
-
-        deleteS3ObjectsOrThrow(media);
-        storageQuotaService.deleteMediaRecord(mediaId);
+        MediaUpload marked = storageQuotaService.markPartnerDeletionPendingCleanup(mediaId, authenticatedUserId);
+        // Attempt immediate S3 deletion only if presigned upload URL + safety grace period has already elapsed.
+        // If S3 deletion fails or URL is still active, quota remains counted and scheduled cleanup handles it.
+        mediaCleanupService.tryImmediateCleanupIfEligible(marked);
     }
 
     public PartnerMediaResponse toPartnerMediaResponse(MediaUpload media) {
@@ -305,7 +350,7 @@ public class MediaService {
     }
 
     public String presignPreviewUrlIfAvailable(MediaUpload media) {
-        if (media.getReceivedAt() == null || media.getStatus() == UploadStatus.FAILED) {
+        if (media.getDeletedAt() != null || media.getReceivedAt() == null || media.getStatus() == UploadStatus.FAILED) {
             return null;
         }
         String key = resolveDisplayObjectKey(media);
@@ -332,13 +377,18 @@ public class MediaService {
     }
 
     private String resolveDisplayObjectKey(MediaUpload media) {
-        // Phase 4 forward compatibility: prefer compressed object key if stored as an S3 key
-        String compressed = media.getCompressedS3Url();
-        if (compressed != null && !compressed.isBlank()
-                && !compressed.startsWith("http://") && !compressed.startsWith("https://")) {
-            return compressed;
+        S3KeyNormalizer.NormalizationResult compressed = S3KeyNormalizer.normalize(
+                media.getCompressedObjectKey(),
+                bucketName
+        );
+        if (compressed.isValidKey()) {
+            return compressed.normalizedKey();
         }
-        return media.getRawObjectKey();
+        S3KeyNormalizer.NormalizationResult raw = S3KeyNormalizer.normalize(
+                media.getRawObjectKey(),
+                bucketName
+        );
+        return raw.isValidKey() ? raw.normalizedKey() : null;
     }
 
     private boolean isAuthorizedForDownload(MediaUpload media, Long authenticatedUserId, String shareToken) {
@@ -372,44 +422,6 @@ public class MediaService {
             return stream.readAllBytes();
         } catch (IOException | SdkException e) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Unable to read uploaded file header from S3.");
-        }
-    }
-
-    private void cleanupInvalidS3Object(MediaUpload media) {
-        try {
-            if (media.getRawObjectKey() != null) {
-                s3Client.deleteObject(DeleteObjectRequest.builder()
-                        .bucket(bucketName)
-                        .key(media.getRawObjectKey())
-                        .build());
-            }
-        } catch (SdkException ex) {
-            log.error("Failed to delete rejected S3 object {}: {}", media.getRawObjectKey(), ex.getMessage());
-        } finally {
-            storageQuotaService.markFailedAndRelease(media.getId());
-        }
-    }
-
-    private void deleteS3ObjectsOrThrow(MediaUpload media) {
-        try {
-            if (media.getRawObjectKey() != null && !media.getRawObjectKey().isBlank()) {
-                s3Client.deleteObject(DeleteObjectRequest.builder()
-                        .bucket(bucketName)
-                        .key(media.getRawObjectKey())
-                        .build());
-            }
-            String compressed = media.getCompressedS3Url();
-            if (compressed != null && !compressed.isBlank()
-                    && !compressed.startsWith("http://") && !compressed.startsWith("https://")
-                    && !compressed.equals(media.getRawObjectKey())) {
-                s3Client.deleteObject(DeleteObjectRequest.builder()
-                        .bucket(bucketName)
-                        .key(compressed)
-                        .build());
-            }
-        } catch (SdkException ex) {
-            log.error("Failed to delete S3 object for mediaId {}: {}", media.getId(), ex.getMessage());
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Failed to delete media from S3 storage.");
         }
     }
 
