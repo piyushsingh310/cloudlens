@@ -10,6 +10,9 @@ public final class ImageValidationUtil {
 
     public static final long MAX_FILE_SIZE_BYTES = 10L * 1024L * 1024L;
     public static final int MAX_FILENAME_LENGTH = 200;
+    public static final int MAX_HEADER_BYTES = 16;
+    // Base64 length for up to 16 bytes: ceil(16 / 3) * 4 = 24 characters
+    public static final int MAX_HEADER_BASE64_LENGTH = 24;
 
     private static final Map<String, Set<String>> ALLOWED_MIME_TO_EXTENSIONS = Map.of(
             "image/jpeg", Set.of("jpg", "jpeg"),
@@ -42,7 +45,9 @@ public final class ImageValidationUtil {
             throw new IllegalArgumentException("File size must be greater than zero.");
         }
         if (fileSize > maxFileSizeBytes) {
-            throw new IllegalArgumentException("File size exceeds the maximum allowed limit of 10 MiB.");
+            throw new IllegalArgumentException(
+                    "File size exceeds the maximum allowed limit of " + formatSizeLimit(maxFileSizeBytes) + "."
+            );
         }
 
         if (fileName == null || fileName.isBlank()) {
@@ -87,11 +92,18 @@ public final class ImageValidationUtil {
         if (fileHeaderBase64 == null || fileHeaderBase64.isBlank()) {
             return;
         }
+        String trimmed = fileHeaderBase64.trim();
+        if (trimmed.length() > MAX_HEADER_BASE64_LENGTH) {
+            throw new IllegalArgumentException("Image header payload exceeds the maximum allowed 16 bytes.");
+        }
         byte[] headerBytes;
         try {
-            headerBytes = Base64.getDecoder().decode(fileHeaderBase64.trim());
+            headerBytes = Base64.getDecoder().decode(trimmed);
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Malformed image header payload.");
+        }
+        if (headerBytes.length > MAX_HEADER_BYTES) {
+            throw new IllegalArgumentException("Image header payload exceeds the maximum allowed 16 bytes.");
         }
         if (!hasValidMagicBytes(headerBytes, canonicalMimeType)) {
             throw new IllegalArgumentException("File content does not match the declared JPEG, PNG, or WebP format.");
@@ -126,6 +138,16 @@ public final class ImageValidationUtil {
     public static String buildSafeRawObjectKey(Long mediaId, String canonicalExtension) {
         String safeFile = UUID.randomUUID().toString().replace("-", "");
         return "raw/" + mediaId + "/" + safeFile + "." + canonicalExtension;
+    }
+
+    public static String formatSizeLimit(long bytes) {
+        if (bytes >= 1024L * 1024L && bytes % (1024L * 1024L) == 0) {
+            return (bytes / (1024L * 1024L)) + " MiB";
+        }
+        if (bytes >= 1024L && bytes % 1024L == 0) {
+            return (bytes / 1024L) + " KiB";
+        }
+        return bytes + " bytes";
     }
 
     private static boolean containsSuspiciousCharacters(String name) {

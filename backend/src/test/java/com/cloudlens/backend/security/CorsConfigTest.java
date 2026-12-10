@@ -8,10 +8,14 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -50,5 +54,16 @@ class CorsConfigTest {
                         .header(HttpHeaders.ORIGIN, "http://localhost:5173"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:5173"));
+    }
+
+    @Test
+    void configuredOriginsParseMultipleAndRejectWildcardOrEmpty() {
+        assertEquals(
+                List.of("http://localhost:5173", "https://app.cloudlens.example"),
+                SecurityConfig.parseAllowedOrigins(" http://localhost:5173 , https://app.cloudlens.example ")
+        );
+        assertThrows(IllegalArgumentException.class, () -> SecurityConfig.parseAllowedOrigins("*"));
+        assertThrows(IllegalArgumentException.class, () -> SecurityConfig.parseAllowedOrigins("http://localhost:5173, *"));
+        assertThrows(IllegalArgumentException.class, () -> SecurityConfig.parseAllowedOrigins("   "));
     }
 }

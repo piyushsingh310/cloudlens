@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { CloudLightning, CheckCircle2 } from 'lucide-react';
 import Button from '../../components/common/Button';
+import { resolvePostAuthDestination, sanitizeInternalRedirect } from '../../utils/mediaUtils';
 import styles from './Auth.module.css';
 
 function SignupPage() {
@@ -16,6 +17,8 @@ function SignupPage() {
   
   const { signup } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const redirectTarget = sanitizeInternalRedirect(location.state?.from);
 
   const handleSignup = async (e) => {
     e.preventDefault();
@@ -29,11 +32,7 @@ function SignupPage() {
     setIsSubmitting(true);
     try {
       const signedUpUser = await signup(name, email, password, role);
-      if (signedUpUser.role === 'PARTNER') {
-        navigate('/partner');
-      } else {
-        navigate('/explore');
-      }
+      navigate(resolvePostAuthDestination(signedUpUser, redirectTarget), { replace: true });
     } catch (err) {
       setError(err.message || 'Unable to create account. Please try again.');
     } finally {
@@ -136,7 +135,10 @@ function SignupPage() {
         </form>
 
         <p className={styles.footerText}>
-          Already have an account? <Link to="/login" className={styles.link}>Sign in</Link>
+          Already have an account?{' '}
+          <Link to="/login" state={redirectTarget ? { from: redirectTarget } : undefined} className={styles.link}>
+            Sign in
+          </Link>
         </p>
       </div>
     </div>

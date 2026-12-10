@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { CloudLightning } from 'lucide-react';
 import Button from '../../components/common/Button';
+import { resolvePostAuthDestination, sanitizeInternalRedirect } from '../../utils/mediaUtils';
 import styles from './Auth.module.css';
 
 const GOOGLE_GSI_SRC = 'https://accounts.google.com/gsi/client';
@@ -15,6 +16,8 @@ function LoginPage() {
   const [googleLoadFailed, setGoogleLoadFailed] = useState(false);
   const { login, googleLogin } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const redirectTarget = sanitizeInternalRedirect(location.state?.from);
   const googleButtonRef = useRef(null);
   const googleCredentialHandlerRef = useRef(null);
 
@@ -33,18 +36,14 @@ function LoginPage() {
 
       try {
         const loggedInUser = await googleLogin(idToken);
-        if (loggedInUser.role === 'PARTNER') {
-          navigate('/partner');
-        } else {
-          navigate('/explore');
-        }
+        navigate(resolvePostAuthDestination(loggedInUser, redirectTarget), { replace: true });
       } catch (err) {
         setError(err.message || 'Unable to sign in with Google. Please try again.');
       } finally {
         setIsSubmitting(false);
       }
     };
-  }, [googleLogin, navigate]);
+  }, [googleLogin, navigate, redirectTarget]);
 
   useEffect(() => {
     if (!googleClientId) {
@@ -135,11 +134,7 @@ function LoginPage() {
 
     try {
       const loggedInUser = await login(email, password);
-      if (loggedInUser.role === 'PARTNER') {
-        navigate('/partner');
-      } else {
-        navigate('/explore');
-      }
+      navigate(resolvePostAuthDestination(loggedInUser, redirectTarget), { replace: true });
     } catch (err) {
       setError(err.message || 'Unable to sign in. Please try again.');
     } finally {
@@ -210,7 +205,10 @@ function LoginPage() {
         )}
 
         <p className={styles.footerText}>
-          Don't have an account? <Link to="/signup" className={styles.link}>Sign up</Link>
+          Don't have an account?{' '}
+          <Link to="/signup" state={redirectTarget ? { from: redirectTarget } : undefined} className={styles.link}>
+            Sign up
+          </Link>
         </p>
       </div>
     </div>

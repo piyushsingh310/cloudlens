@@ -34,11 +34,10 @@ public class MediaUpload {
     @Column(length = 1000)
     private String rawObjectKey;
 
-    @Column(length = 1000)
-    private String compressedS3Url;
+    @Column(name = "compressed_object_key", length = 1000)
+    private String compressedObjectKey;
 
     private Double nsfwScore;
-
 
     @Column(nullable = false)
     private LocalDateTime createdAt;
@@ -62,8 +61,35 @@ public class MediaUpload {
     @Column(name = "reservation_expires_at")
     private LocalDateTime reservationExpiresAt;
 
+    @Column(name = "upload_url_expires_at")
+    private LocalDateTime uploadUrlExpiresAt;
+
+    @Column(name = "cleanup_eligible_at")
+    private LocalDateTime cleanupEligibleAt;
+
+    @Column(name = "cleanup_lease_until")
+    private LocalDateTime cleanupLeaseUntil;
+
+    @Column(name = "cleanup_attempts")
+    private Integer cleanupAttempts = 0;
+
+    @Column(name = "last_cleanup_error", length = 500)
+    private String lastCleanupError;
+
     @Column(name = "received_at")
     private LocalDateTime receivedAt;
+
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
+
+    @Column(name = "legacy_raw_url", length = 2000)
+    private String legacyRawUrl;
+
+    @Column(name = "legacy_compressed_url", length = 2000)
+    private String legacyCompressedUrl;
+
+    @Column(name = "storage_accounting_unresolved")
+    private Boolean storageAccountingUnresolved;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "gallery_id")
@@ -74,14 +100,14 @@ public class MediaUpload {
 
     @PrePersist
     public void prePersist() {
-
         LocalDateTime now = LocalDateTime.now();
-
         createdAt = now;
         updatedAt = now;
-
         if (status == null) {
             status = UploadStatus.PENDING;
+        }
+        if (cleanupAttempts == null) {
+            cleanupAttempts = 0;
         }
     }
 
@@ -138,12 +164,12 @@ public class MediaUpload {
         this.rawObjectKey = rawObjectKey;
     }
 
-    public String getCompressedS3Url() {
-        return compressedS3Url;
+    public String getCompressedObjectKey() {
+        return compressedObjectKey;
     }
 
-    public void setCompressedS3Url(String compressedS3Url) {
-        this.compressedS3Url = compressedS3Url;
+    public void setCompressedObjectKey(String compressedObjectKey) {
+        this.compressedObjectKey = compressedObjectKey;
     }
 
     public Double getNsfwScore() {
@@ -173,15 +199,15 @@ public class MediaUpload {
     public Long getOriginalSizeBytes() {
         return originalSizeBytes;
     }
-    
+
     public void setOriginalSizeBytes(Long originalSizeBytes) {
         this.originalSizeBytes = originalSizeBytes;
     }
-    
+
     public Long getCompressedSizeBytes() {
         return compressedSizeBytes;
     }
-    
+
     public void setCompressedSizeBytes(Long compressedSizeBytes) {
         this.compressedSizeBytes = compressedSizeBytes;
     }
@@ -210,12 +236,84 @@ public class MediaUpload {
         this.reservationExpiresAt = reservationExpiresAt;
     }
 
+    public LocalDateTime getUploadUrlExpiresAt() {
+        return uploadUrlExpiresAt;
+    }
+
+    public void setUploadUrlExpiresAt(LocalDateTime uploadUrlExpiresAt) {
+        this.uploadUrlExpiresAt = uploadUrlExpiresAt;
+    }
+
+    public LocalDateTime getCleanupEligibleAt() {
+        return cleanupEligibleAt;
+    }
+
+    public void setCleanupEligibleAt(LocalDateTime cleanupEligibleAt) {
+        this.cleanupEligibleAt = cleanupEligibleAt;
+    }
+
+    public LocalDateTime getCleanupLeaseUntil() {
+        return cleanupLeaseUntil;
+    }
+
+    public void setCleanupLeaseUntil(LocalDateTime cleanupLeaseUntil) {
+        this.cleanupLeaseUntil = cleanupLeaseUntil;
+    }
+
+    public Integer getCleanupAttempts() {
+        return cleanupAttempts;
+    }
+
+    public void setCleanupAttempts(Integer cleanupAttempts) {
+        this.cleanupAttempts = cleanupAttempts;
+    }
+
+    public String getLastCleanupError() {
+        return lastCleanupError;
+    }
+
+    public void setLastCleanupError(String lastCleanupError) {
+        this.lastCleanupError = lastCleanupError;
+    }
+
     public LocalDateTime getReceivedAt() {
         return receivedAt;
     }
 
     public void setReceivedAt(LocalDateTime receivedAt) {
         this.receivedAt = receivedAt;
+    }
+
+    public LocalDateTime getDeletedAt() {
+        return deletedAt;
+    }
+
+    public void setDeletedAt(LocalDateTime deletedAt) {
+        this.deletedAt = deletedAt;
+    }
+
+    public String getLegacyRawUrl() {
+        return legacyRawUrl;
+    }
+
+    public void setLegacyRawUrl(String legacyRawUrl) {
+        this.legacyRawUrl = legacyRawUrl;
+    }
+
+    public String getLegacyCompressedUrl() {
+        return legacyCompressedUrl;
+    }
+
+    public void setLegacyCompressedUrl(String legacyCompressedUrl) {
+        this.legacyCompressedUrl = legacyCompressedUrl;
+    }
+
+    public Boolean getStorageAccountingUnresolved() {
+        return storageAccountingUnresolved;
+    }
+
+    public void setStorageAccountingUnresolved(Boolean storageAccountingUnresolved) {
+        this.storageAccountingUnresolved = storageAccountingUnresolved;
     }
 
     public Gallery getGallery() {

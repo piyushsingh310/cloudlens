@@ -143,7 +143,7 @@ public class GalleryService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have permission to assign this media.");
         }
 
-        if (media.getReceivedAt() == null || media.getStatus() == UploadStatus.FAILED) {
+        if (media.getDeletedAt() != null || media.getReceivedAt() == null || media.getStatus() == UploadStatus.FAILED) {
             throw new IllegalArgumentException("Only confirmed uploaded media can be assigned to a gallery.");
         }
 

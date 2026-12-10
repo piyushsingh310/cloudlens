@@ -63,3 +63,41 @@ export function mapMediaToViewItem(media) {
     optimizedSize: media.compressedSizeBytes != null ? formatBytes(media.compressedSizeBytes) : null,
   };
 }
+
+export function sanitizeInternalRedirect(path) {
+  if (typeof path !== 'string') {
+    return null;
+  }
+  const trimmed = path.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\')) {
+    return null;
+  }
+  return trimmed;
+}
+
+export function resolvePostAuthDestination(user, rawRedirectTarget) {
+  const safeTarget = sanitizeInternalRedirect(rawRedirectTarget);
+  const roleDefault = user?.role === 'PARTNER' ? '/partner' : '/explore';
+
+  if (!safeTarget || safeTarget === '/login' || safeTarget === '/signup') {
+    return roleDefault;
+  }
+  if (safeTarget.startsWith('/partner') && user?.role !== 'PARTNER') {
+    return '/explore';
+  }
+  if (safeTarget.startsWith('/saved') && user?.role !== 'CUSTOMER') {
+    return '/partner';
+  }
+  return safeTarget;
+}
+
+export const GLOBAL_QUOTA_EXCEEDED_MESSAGE =
+  "We're sorry! CloudLens is currently operating with a limited storage capacity of 500 MB. We're working hard to improve your experience and expand our capacity. Please try uploading again later. Thank you for your understanding!";
+
+export function isGlobalQuotaExceededError(err) {
+  if (!err || err.status !== 409) {
+    return false;
+  }
+  const message = (err.message || err.data?.message || '').toLowerCase();
+  return message.includes('global storage quota exceeded');
+}

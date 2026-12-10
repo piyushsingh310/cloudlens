@@ -1,8 +1,10 @@
 package com.cloudlens.backend.security;
 
+import com.cloudlens.backend.entity.MediaUpload;
 import com.cloudlens.backend.entity.User;
 import com.cloudlens.backend.enums.AuthProvider;
 import com.cloudlens.backend.enums.Role;
+import com.cloudlens.backend.enums.UploadStatus;
 import com.cloudlens.backend.repository.MediaUploadRepository;
 import com.cloudlens.backend.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -153,5 +155,25 @@ class UploadSecurityTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(overLimit))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void testUploadPartnerIsBlockedWith409WhenUnresolvedLegacyRecordExists() throws Exception {
+        MediaUpload unresolved = new MediaUpload();
+        unresolved.setUser(partnerUser);
+        unresolved.setOriginalName("legacy-unreconciled.jpg");
+        unresolved.setFileType("image/jpeg");
+        unresolved.setRawObjectKey("raw/legacy/unreconciled.jpg");
+        unresolved.setStatus(UploadStatus.PENDING);
+        unresolved = mediaUploadRepository.save(unresolved);
+        createdMediaIds.add(unresolved.getId());
+
+        String validRequest = "{\"fileName\":\"new-photo.jpg\",\"fileType\":\"image/jpeg\",\"fileSize\":2048}";
+        mockMvc.perform(post("/api/media/request-upload")
+                        .header("Authorization", "Bearer " + partnerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validRequest))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409));
     }
 }
