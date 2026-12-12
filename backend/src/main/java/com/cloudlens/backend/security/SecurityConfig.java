@@ -28,15 +28,18 @@ import java.util.List;
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final InternalProcessorAuthFilter internalProcessorAuthFilter;
     private final CustomAuthenticationEntryPoint authenticationEntryPoint;
     private final CustomAccessDeniedHandler accessDeniedHandler;
     private final List<String> allowedOrigins;
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
+                          InternalProcessorAuthFilter internalProcessorAuthFilter,
                           CustomAuthenticationEntryPoint authenticationEntryPoint,
                           CustomAccessDeniedHandler accessDeniedHandler,
                           @Value("${cloudlens.cors.allowed-origins:http://localhost:5173}") String allowedOriginsConfig) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+        this.internalProcessorAuthFilter = internalProcessorAuthFilter;
         this.authenticationEntryPoint = authenticationEntryPoint;
         this.accessDeniedHandler = accessDeniedHandler;
         this.allowedOrigins = parseAllowedOrigins(allowedOriginsConfig);
@@ -67,6 +70,7 @@ public class SecurityConfig {
                 .accessDeniedHandler(accessDeniedHandler)
             )
             .authorizeHttpRequests(authorize -> authorize
+                .requestMatchers("/api/internal/**").hasRole("INTERNAL_PROCESSOR")
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/galleries/public/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/galleries/shared/**").permitAll()
@@ -79,7 +83,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/media/**").authenticated()
                 .anyRequest().authenticated()
             )
-            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterAfter(internalProcessorAuthFilter, JwtAuthenticationFilter.class);
 
         return http.build();
     }

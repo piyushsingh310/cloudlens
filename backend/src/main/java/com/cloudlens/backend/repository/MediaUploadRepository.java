@@ -3,8 +3,10 @@ package com.cloudlens.backend.repository;
 import com.cloudlens.backend.entity.MediaUpload;
 import com.cloudlens.backend.enums.ReservationStatus;
 import com.cloudlens.backend.enums.UploadStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -14,6 +16,18 @@ import java.util.List;
 import java.util.Optional;
 
 public interface MediaUploadRepository extends JpaRepository<MediaUpload, Long> {
+
+    Optional<MediaUpload> findByRawObjectKey(String rawObjectKey);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT m FROM MediaUpload m WHERE m.rawObjectKey = :rawObjectKey")
+    Optional<MediaUpload> findByRawObjectKeyForUpdate(@Param("rawObjectKey") String rawObjectKey);
+
+    Optional<MediaUpload> findByCompressedObjectKey(String compressedObjectKey);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT m FROM MediaUpload m WHERE m.id = :id")
+    Optional<MediaUpload> findByIdForUpdate(@Param("id") Long id);
 
     @Query("""
             SELECT m
@@ -71,12 +85,15 @@ public interface MediaUploadRepository extends JpaRepository<MediaUpload, Long> 
                        com.cloudlens.backend.enums.ReservationStatus.PENDING_CLEANUP,
                        com.cloudlens.backend.enums.ReservationStatus.EXPIRED
                    ) AND m.reservedBytes IS NULL)
-               OR (m.rawObjectKey IS NULL OR TRIM(m.rawObjectKey) = '')
+               OR ((m.rawObjectKey IS NULL OR TRIM(m.rawObjectKey) = '')
+                   AND NOT (m.status = com.cloudlens.backend.enums.UploadStatus.COMPLETED
+                            AND m.compressedObjectKey IS NOT NULL
+                            AND TRIM(m.compressedObjectKey) <> ''))
                OR (m.legacyRawUrl IS NOT NULL AND TRIM(m.legacyRawUrl) <> ''
                    AND (m.rawObjectKey IS NULL OR TRIM(m.rawObjectKey) = ''))
                OR (m.legacyCompressedUrl IS NOT NULL AND TRIM(m.legacyCompressedUrl) <> ''
                    AND (m.compressedObjectKey IS NULL OR TRIM(m.compressedObjectKey) = ''))
-               OR (m.rawObjectKey LIKE '%://%' OR m.rawObjectKey LIKE '%?%' OR m.rawObjectKey LIKE '%#%' OR m.rawObjectKey LIKE '/%')
+               OR (m.rawObjectKey IS NOT NULL AND (m.rawObjectKey LIKE '%://%' OR m.rawObjectKey LIKE '%?%' OR m.rawObjectKey LIKE '%#%' OR m.rawObjectKey LIKE '/%'))
                OR (m.compressedObjectKey IS NOT NULL AND TRIM(m.compressedObjectKey) <> ''
                    AND (m.compressedObjectKey LIKE '%://%' OR m.compressedObjectKey LIKE '%?%' OR m.compressedObjectKey LIKE '%#%' OR m.compressedObjectKey LIKE '/%'))
             ORDER BY m.id ASC
@@ -94,12 +111,15 @@ public interface MediaUploadRepository extends JpaRepository<MediaUpload, Long> 
                        com.cloudlens.backend.enums.ReservationStatus.PENDING_CLEANUP,
                        com.cloudlens.backend.enums.ReservationStatus.EXPIRED
                    ) AND m.reservedBytes IS NULL)
-               OR (m.rawObjectKey IS NULL OR TRIM(m.rawObjectKey) = '')
+               OR ((m.rawObjectKey IS NULL OR TRIM(m.rawObjectKey) = '')
+                   AND NOT (m.status = com.cloudlens.backend.enums.UploadStatus.COMPLETED
+                            AND m.compressedObjectKey IS NOT NULL
+                            AND TRIM(m.compressedObjectKey) <> ''))
                OR (m.legacyRawUrl IS NOT NULL AND TRIM(m.legacyRawUrl) <> ''
                    AND (m.rawObjectKey IS NULL OR TRIM(m.rawObjectKey) = ''))
                OR (m.legacyCompressedUrl IS NOT NULL AND TRIM(m.legacyCompressedUrl) <> ''
                    AND (m.compressedObjectKey IS NULL OR TRIM(m.compressedObjectKey) = ''))
-               OR (m.rawObjectKey LIKE '%://%' OR m.rawObjectKey LIKE '%?%' OR m.rawObjectKey LIKE '%#%' OR m.rawObjectKey LIKE '/%')
+               OR (m.rawObjectKey IS NOT NULL AND (m.rawObjectKey LIKE '%://%' OR m.rawObjectKey LIKE '%?%' OR m.rawObjectKey LIKE '%#%' OR m.rawObjectKey LIKE '/%'))
                OR (m.compressedObjectKey IS NOT NULL AND TRIM(m.compressedObjectKey) <> ''
                    AND (m.compressedObjectKey LIKE '%://%' OR m.compressedObjectKey LIKE '%?%' OR m.compressedObjectKey LIKE '%#%' OR m.compressedObjectKey LIKE '/%'))
             """)

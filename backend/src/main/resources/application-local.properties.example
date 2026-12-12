@@ -14,3 +14,5 @@ aws.secret-key=your_aws_secret_access_key_here
 
 jwt.secret=your_base64_or_32_plus_char_jwt_secret_here
 google.client-id=your_google_oauth_client_id.apps.googleusercontent.com
+cloudlens.internal.processor-secret=your_internal_processor_secret_here
+cloudlens.processing.lease-duration-seconds=360

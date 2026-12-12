@@ -79,6 +79,15 @@ public class MediaUpload {
     @Column(name = "received_at")
     private LocalDateTime receivedAt;
 
+    @Column(name = "processing_started_at")
+    private LocalDateTime processingStartedAt;
+
+    @Column(name = "processing_lease_until")
+    private LocalDateTime processingLeaseUntil;
+
+    @Column(name = "processing_attempt_token", length = 64)
+    private String processingAttemptToken;
+
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
@@ -282,6 +291,30 @@ public class MediaUpload {
 
     public void setReceivedAt(LocalDateTime receivedAt) {
         this.receivedAt = receivedAt;
+    }
+
+    public LocalDateTime getProcessingStartedAt() {
+        return processingStartedAt;
+    }
+
+    public void setProcessingStartedAt(LocalDateTime processingStartedAt) {
+        this.processingStartedAt = processingStartedAt;
+    }
+
+    public LocalDateTime getProcessingLeaseUntil() {
+        return processingLeaseUntil;
+    }
+
+    public void setProcessingLeaseUntil(LocalDateTime processingLeaseUntil) {
+        this.processingLeaseUntil = processingLeaseUntil;
+    }
+
+    public String getProcessingAttemptToken() {
+        return processingAttemptToken;
+    }
+
+    public void setProcessingAttemptToken(String processingAttemptToken) {
+        this.processingAttemptToken = processingAttemptToken;
     }
 
     public LocalDateTime getDeletedAt() {
