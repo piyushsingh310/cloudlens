@@ -1,6 +1,7 @@
 package com.cloudlens.backend.service;
 
 import com.cloudlens.backend.entity.MediaUpload;
+import com.cloudlens.backend.enums.UploadStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -64,18 +65,11 @@ public class MediaCleanupService {
                 media.getRawObjectKey(),
                 media.getLegacyRawUrl()
         );
-        if (!rawResult.isValidKey()) {
-            String message = "Manual reconciliation required: raw S3 object key is missing or ambiguous ("
-                    + rawResult.reason() + ").";
-            log.warn("Cannot cleanup mediaId={} due to unresolved raw key: {}", media.getId(), rawResult.reason());
-            storageQuotaService.recordCleanupUnresolved(media.getId(), message);
-            return false;
-        }
-
         S3KeyNormalizer.NormalizationResult compressedResult = resolveObjectKey(
                 media.getCompressedObjectKey(),
                 media.getLegacyCompressedUrl()
         );
+
         if (compressedResult.status() == S3KeyNormalizer.Status.INVALID_OR_AMBIGUOUS) {
             String message = "Manual reconciliation required: compressed S3 object key or legacy URL is ambiguous ("
                     + compressedResult.reason() + ").";
@@ -85,9 +79,23 @@ public class MediaCleanupService {
             return false;
         }
 
+        boolean completedWithValidCompressedOnly = media.getStatus() == UploadStatus.COMPLETED
+                && rawResult.status() == S3KeyNormalizer.Status.EMPTY
+                && compressedResult.isValidKey();
+
+        if (!rawResult.isValidKey() && !completedWithValidCompressedOnly) {
+            String message = "Manual reconciliation required: raw S3 object key is missing or ambiguous ("
+                    + rawResult.reason() + ").";
+            log.warn("Cannot cleanup mediaId={} due to unresolved raw key: {}", media.getId(), rawResult.reason());
+            storageQuotaService.recordCleanupUnresolved(media.getId(), message);
+            return false;
+        }
+
         try {
-            String verifiedRawKey = rawResult.normalizedKey();
-            deleteVerifiedObjectIfPresent(verifiedRawKey);
+            String verifiedRawKey = rawResult.isValidKey() ? rawResult.normalizedKey() : null;
+            if (verifiedRawKey != null) {
+                deleteVerifiedObjectIfPresent(verifiedRawKey);
+            }
 
             if (compressedResult.isValidKey()) {
                 String verifiedCompressedKey = compressedResult.normalizedKey();

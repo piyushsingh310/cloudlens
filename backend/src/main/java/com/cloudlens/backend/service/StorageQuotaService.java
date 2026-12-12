@@ -18,6 +18,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -298,6 +300,7 @@ public class StorageQuotaService {
             media.setStorageAccountingUnresolved(false);
             media.setReservedBytes(0L);
             media.setCleanupLeaseUntil(null);
+            media.setProcessingLeaseUntil(null);
             media.setLastCleanupError(null);
             mediaUploadRepository.save(media);
         }
@@ -326,6 +329,249 @@ public class StorageQuotaService {
         mediaUploadRepository.findById(mediaId).ifPresent(media -> markMediaUnresolvedInternal(media, errorMessage));
     }
 
+    public record ProcessingFailureResult(MediaUpload media, boolean idempotentReplay) {
+    }
+
+    @Transactional
+    public MediaUpload persistProcessingResult(Long mediaId,
+                                               String expectedRawKey,
+                                               String compressedKey,
+                                               long originalSizeBytes,
+                                               long compressedSizeBytes,
+                                               Double nsfwScore,
+                                               String attemptToken) {
+        acquireGlobalQuotaLock();
+        MediaUpload media = mediaUploadRepository.findByIdForUpdate(mediaId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Media not found"));
+
+        if (media.getDeletedAt() != null) {
+            throw new ResponseStatusException(HttpStatus.GONE, "Media has been deleted.");
+        }
+
+        if (media.getStatus() == UploadStatus.COMPLETED && media.getRawObjectKey() == null) {
+            if (!hasMatchingAttemptToken(media, attemptToken)) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Stale or invalid processing attempt token."
+                );
+            }
+            if (!compressedKey.equals(media.getCompressedObjectKey())
+                    || !Long.valueOf(compressedSizeBytes).equals(media.getCompressedSizeBytes())
+                    || !Long.valueOf(originalSizeBytes).equals(media.getOriginalSizeBytes())) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Conflicting completion payload for already completed media."
+                );
+            }
+            return media;
+        }
+
+        if (media.getStatus() == UploadStatus.FAILED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Media processing has already failed.");
+        }
+
+        if (media.getStatus() != UploadStatus.PROCESSING
+                || media.getReservationStatus() != ReservationStatus.RETAINED
+                || media.getReceivedAt() == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Media is not in a valid processing state.");
+        }
+
+        if (!hasMatchingAttemptToken(media, attemptToken)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Stale or invalid processing attempt token.");
+        }
+
+        if (media.getRawObjectKey() == null || !media.getRawObjectKey().equals(expectedRawKey)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Media rawObjectKey does not match active processing record."
+            );
+        }
+
+        if (media.getCompressedObjectKey() != null && !media.getCompressedObjectKey().equals(compressedKey)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Conflicting compressedObjectKey for media awaiting completion."
+            );
+        }
+
+        if (media.getCompressedSizeBytes() != null && !media.getCompressedSizeBytes().equals(compressedSizeBytes)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Conflicting compressedSizeBytes for media awaiting completion."
+            );
+        }
+
+        if (media.getCompressedObjectKey() != null
+                && media.getOriginalSizeBytes() != null
+                && !media.getOriginalSizeBytes().equals(originalSizeBytes)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Conflicting originalSizeBytes for media awaiting completion."
+            );
+        }
+
+        long currentReserved = media.getReservedBytes() != null ? media.getReservedBytes() : 0L;
+        if (compressedSizeBytes > currentReserved) {
+            long totalActiveReserved = mediaUploadRepository.sumActiveReservedBytes();
+            long projectedTotal = (totalActiveReserved - currentReserved) + compressedSizeBytes;
+            if (projectedTotal > globalQuotaBytes) {
+                throw new StorageQuotaExceededException(
+                        "Global storage quota exceeded while persisting processed media."
+                );
+            }
+            media.setReservedBytes(compressedSizeBytes);
+        }
+
+        media.setCompressedObjectKey(compressedKey);
+        media.setOriginalSizeBytes(originalSizeBytes);
+        media.setCompressedSizeBytes(compressedSizeBytes);
+        if (nsfwScore != null) {
+            media.setNsfwScore(nsfwScore);
+        }
+
+        return mediaUploadRepository.save(media);
+    }
+
+    @Transactional
+    public MediaUpload finalizeCompletedProcessing(Long mediaId,
+                                                   String compressedKey,
+                                                   long compressedSizeBytes,
+                                                   String attemptToken) {
+        acquireGlobalQuotaLock();
+        MediaUpload media = mediaUploadRepository.findByIdForUpdate(mediaId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Media not found"));
+
+        if (media.getDeletedAt() != null) {
+            throw new ResponseStatusException(
+                    HttpStatus.GONE,
+                    "Media was deleted during processing completion."
+            );
+        }
+
+        if (media.getStatus() == UploadStatus.COMPLETED && media.getRawObjectKey() == null) {
+            if (!hasMatchingAttemptToken(media, attemptToken)) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Stale or invalid processing attempt token."
+                );
+            }
+            if (!compressedKey.equals(media.getCompressedObjectKey())
+                    || !Long.valueOf(compressedSizeBytes).equals(media.getCompressedSizeBytes())) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Conflicting completion payload for already completed media."
+                );
+            }
+            return media;
+        }
+
+        if (media.getStatus() != UploadStatus.PROCESSING
+                || media.getReservationStatus() != ReservationStatus.RETAINED) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Media state changed before completion could be finalized."
+            );
+        }
+
+        if (!hasMatchingAttemptToken(media, attemptToken)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Stale or invalid processing attempt token.");
+        }
+
+        if (!compressedKey.equals(media.getCompressedObjectKey())
+                || !Long.valueOf(compressedSizeBytes).equals(media.getCompressedSizeBytes())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Persisted processing metadata does not match completion payload."
+            );
+        }
+
+        media.setRawObjectKey(null);
+        media.setStatus(UploadStatus.COMPLETED);
+        media.setReservedBytes(compressedSizeBytes);
+        media.setProcessingLeaseUntil(null);
+        media.setStorageAccountingUnresolved(false);
+        media.setLastCleanupError(null);
+
+        return mediaUploadRepository.save(media);
+    }
+
+    @Transactional
+    public ProcessingFailureResult markProcessingFailedPendingCleanup(String rawObjectKey,
+                                                                      String reason,
+                                                                      Double nsfwScore,
+                                                                      String attemptToken) {
+        acquireGlobalQuotaLock();
+        LocalDateTime now = LocalDateTime.now();
+        MediaUpload media = mediaUploadRepository.findByRawObjectKeyForUpdate(rawObjectKey)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Media record not found for rawObjectKey."
+                ));
+
+        if (media.getDeletedAt() != null) {
+            if (media.getStatus() == UploadStatus.FAILED) {
+                if (!hasMatchingAttemptToken(media, attemptToken)) {
+                    throw new ResponseStatusException(
+                            HttpStatus.CONFLICT,
+                            "Stale or invalid processing attempt token."
+                    );
+                }
+                return new ProcessingFailureResult(media, true);
+            }
+            throw new ResponseStatusException(HttpStatus.GONE, "Media has been deleted.");
+        }
+
+        if (media.getStatus() == UploadStatus.COMPLETED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cannot fail media that is already COMPLETED.");
+        }
+
+        if (media.getStatus() == UploadStatus.FAILED) {
+            if (!hasMatchingAttemptToken(media, attemptToken)) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Stale or invalid processing attempt token."
+                );
+            }
+            return new ProcessingFailureResult(media, true);
+        }
+
+        if (media.getStatus() != UploadStatus.PROCESSING
+                || media.getReservationStatus() != ReservationStatus.RETAINED
+                || media.getReceivedAt() == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Media is not in a valid processing state.");
+        }
+
+        if (!hasMatchingAttemptToken(media, attemptToken)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Stale or invalid processing attempt token.");
+        }
+
+        media.setStatus(UploadStatus.FAILED);
+        if (nsfwScore != null) {
+            media.setNsfwScore(nsfwScore);
+        }
+        media.setReservationStatus(ReservationStatus.PENDING_CLEANUP);
+        media.setReservationExpiresAt(null);
+        media.setCleanupLeaseUntil(null);
+        media.setProcessingLeaseUntil(null);
+        media.setCleanupEligibleAt(computeCleanupEligibleAt(media.getUploadUrlExpiresAt(), now));
+        String sanitizedReason = (reason != null && !reason.isBlank()) ? reason.trim() : "Processing failed";
+        media.setLastCleanupError(truncateError(sanitizedReason));
+
+        MediaUpload saved = mediaUploadRepository.save(media);
+        return new ProcessingFailureResult(saved, false);
+    }
+
+    private boolean hasMatchingAttemptToken(MediaUpload media, String providedToken) {
+        String currentToken = media.getProcessingAttemptToken();
+        if (currentToken == null || currentToken.isBlank() || providedToken == null || providedToken.isBlank()) {
+            return false;
+        }
+        return MessageDigest.isEqual(
+                currentToken.getBytes(StandardCharsets.UTF_8),
+                providedToken.trim().getBytes(StandardCharsets.UTF_8)
+        );
+    }
+
     @Transactional
     public long getGlobalUsedBytes() {
         acquireGlobalQuotaLock();
@@ -352,14 +598,20 @@ public class StorageQuotaService {
                 media.getRawObjectKey(),
                 media.getLegacyRawUrl()
         );
-        if (!rawResult.isValidKey()) {
-            return true;
-        }
         S3KeyNormalizer.NormalizationResult compressedResult = resolveNormalizedResult(
                 media.getCompressedObjectKey(),
                 media.getLegacyCompressedUrl()
         );
-        return compressedResult.status() == S3KeyNormalizer.Status.INVALID_OR_AMBIGUOUS;
+        if (compressedResult.status() == S3KeyNormalizer.Status.INVALID_OR_AMBIGUOUS) {
+            return true;
+        }
+        if (rawResult.status() == S3KeyNormalizer.Status.INVALID_OR_AMBIGUOUS) {
+            return true;
+        }
+        if (rawResult.isValidKey()) {
+            return false;
+        }
+        return !(media.getStatus() == UploadStatus.COMPLETED && compressedResult.isValidKey());
     }
 
     private S3KeyNormalizer.NormalizationResult resolveNormalizedResult(String keyColumn, String legacyUrlColumn) {
