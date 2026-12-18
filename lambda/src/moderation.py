@@ -29,3 +29,20 @@ def moderate_detections(detections):
 
         if label in SEVERE_LABELS:
             severe_detected = True
+        elif label in BLUR_LABELS:
+            blur_boxes.append(box)
+
+        if label in SEVERE_LABELS or label in BLUR_LABELS:
+            nsfw_score = max(nsfw_score, score)
+
+    if severe_detected:
+        action = "REJECT"
+    elif blur_boxes:
+        action = "BLUR"
+    else:
+        action = "ALLOW"
+    return {
+        "action": action,
+        "blur_boxes": blur_boxes,
+        "nsfw_score": nsfw_score
+    }
