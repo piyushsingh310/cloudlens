@@ -64,7 +64,12 @@ class BackendClient:
                 if not response_body:
                     return {}
 
-                return json.loads(response_body)
+                try:
+                    return json.loads(response_body)
+                except json.JSONDecodeError as error:
+                    raise BackendConnectionError(
+                        "Backend returned an invalid JSON response"
+                    ) from error
 
         except urllib.error.HTTPError as error:
             response_body = error.read().decode("utf-8")
