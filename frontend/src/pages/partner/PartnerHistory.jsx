@@ -35,6 +35,46 @@ function PartnerHistory() {
     };
   }, []);
 
+    const hasActiveUploads = myMedia.some((media) =>
+    ['PENDING', 'PROCESSING'].includes(media.status?.toUpperCase())
+  );
+
+  useEffect(() => {
+    if (!hasActiveUploads) return;
+
+    let cancelled = false;
+    let refreshing = false;
+
+    const refreshMedia = async () => {
+      if (refreshing) return;
+      refreshing = true;
+
+      try {
+        const data = await api.get('/api/partner/media');
+
+        if (!cancelled) {
+          const updatedMedia = Array.isArray(data) ? data.map(mapMediaToViewItem) : [];
+          setMyMedia(updatedMedia);
+          setSelectedMedia((prev) =>
+            prev ? updatedMedia.find((media) => media.id === prev.id) || prev : prev
+          );
+          setError('');
+        }
+      } catch {
+        // Keep the current list; the next polling attempt can retry.
+      } finally {
+        refreshing = false;
+      }
+    };
+
+    const intervalId = setInterval(refreshMedia, 5000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(intervalId);
+    };
+  }, [hasActiveUploads]);
+
   const handleDeleteMedia = async (mediaId) => {
     await api.delete(`/api/media/${mediaId}`);
     setMyMedia((prev) => prev.filter((item) => item.id !== mediaId));
