@@ -1,7 +1,10 @@
 import json
 import os
+import logging
 import urllib.error
 import urllib.request
+
+logger = logging.getLogger(__name__)
 
 class BackendHTTPError(Exception):
     def __init__(self, status_code, response):
@@ -59,6 +62,7 @@ class BackendClient:
                 request,
                 timeout=self.timeout
             ) as response:
+                logger.info("Backend request successful: endpoint=%s, status_code=%s",endpoint,response.status)
                 response_body = response.read().decode("utf-8")
 
                 if not response_body:
@@ -85,6 +89,7 @@ class BackendClient:
             ) from error
 
         except urllib.error.URLError as error:
+            logger.error("Backend returned HTTP error: endpoint=%s, status_code=%s",endpoint,error.codes)
             raise BackendConnectionError(
                 f"Could not reach CloudLens backend: {error.reason}"
             ) from error

@@ -1,9 +1,16 @@
+from PIL import Image, ImageFilter, ImageOps
 import os
-from PIL import Image, ImageFilter
+import logging
+
+logger = logging.getLogger(__name__)
 
 def load_image(image_path):
-    image = image.open(image_path)
-    print("large dimensions : ", image.size)
+    image = Image.open(image_path)
+    image = ImageOps.exif_transpose(image)
+
+    print("Image dimensions:", image.size)
+    logger.info("Image loaded successfully: width=%s, height=%s",image.width,image.height)
+
     return image
 
 def blur_region(image, box, radius=15):
@@ -41,14 +48,18 @@ def censor_image(image):
 
 def compress_image(image, output_path, output_format, quality=80):
     output_format = output_format.upper().replace("IMAGE/", "")
-    output_format = output_format.upper()
 
     if output_format in ("JPG", "JPEG"):
         image = image.convert("RGB")
-        image.save(output_path,format="JPEG",quality=quality,optimize=True)
+        image.save(output_path, format="JPEG", quality=quality, optimize=True)
+
     elif output_format == "WEBP":
-        image.save(output_path,format="WEBP",quality=quality,method=4)
+        image.save(output_path, format="WEBP", quality=quality, method=4)
+
+    elif output_format == "PNG":
+        image.save(output_path, format="PNG", optimize=True)
+
     else:
         raise ValueError(f"Unsupported image format: {output_format}")
-    compressed_size = os.path.getsize(output_path)
-    return compressed_size
+
+    return os.path.getsize(output_path)

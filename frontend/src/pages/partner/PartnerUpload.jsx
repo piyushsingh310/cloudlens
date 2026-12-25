@@ -45,6 +45,40 @@ function PartnerUpload() {
     };
   }, []);
 
+    const hasActiveUploads = uploads.some((media) =>
+    ['PENDING', 'PROCESSING'].includes(media.status?.toUpperCase())
+  );
+
+  useEffect(() => {
+    if (!hasActiveUploads) return;
+
+    let cancelled = false;
+    let refreshing = false;
+
+    const refreshUploads = async () => {
+      if (refreshing) return;
+      refreshing = true;
+
+      try {
+        const data = await api.get('/api/partner/media');
+        if (!cancelled) {
+          setUploads(Array.isArray(data) ? data.map(mapMediaToViewItem) : []);
+        }
+      } catch {
+        // Keep the current list; the next polling attempt can retry.
+      } finally {
+        refreshing = false;
+      }
+    };
+
+    const intervalId = setInterval(refreshUploads, 5000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(intervalId);
+    };
+  }, [hasActiveUploads]);
+
   const handleUploadFailure = (err, fallbackMessage) => {
     if (isGlobalQuotaExceededError(err)) {
       setIsQuotaModalOpen(true);

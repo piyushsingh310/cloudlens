@@ -1,4 +1,3 @@
-nudenet
 onnxruntime
 numpy
 Pillow
