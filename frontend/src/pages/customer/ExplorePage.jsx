@@ -80,9 +80,10 @@ function ExplorePage() {
                 flex: 1,
                 minWidth: '220px',
                 padding: '0.6rem 0.85rem',
-                borderRadius: '8px',
+                borderRadius: '4px',
                 border: '1px solid var(--border-color)',
-                background: '#fff',
+                background: 'var(--surface-color)',
+                color: 'var(--text-primary)',
               }}
             />
             <Button type="submit" variant="secondary" size="sm">Open Private Gallery</Button>
@@ -92,7 +93,7 @@ function ExplorePage() {
 
       <div className="container">
         {error && (
-          <div style={{ marginBottom: '1.5rem', padding: '0.75rem 1rem', background: '#fef2f2', color: '#b91c1c', borderRadius: '8px' }}>
+          <div style={{ marginBottom: '1.5rem', padding: '0.75rem 1rem', background: 'var(--error-bg)', border: '1px solid var(--error-border)', color: 'var(--error-banner-text)', borderRadius: '4px' }}>
             {error}
           </div>
         )}

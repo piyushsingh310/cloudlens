@@ -27,7 +27,7 @@
 }
 
 .uploadProgressBox {
-  background: #ffffff;
+  background: var(--surface-color);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   padding: 1.25rem 1.5rem;
@@ -107,7 +107,7 @@
 }
 
 .tableWrapper {
-  background: #ffffff;
+  background: var(--surface-color);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
   overflow: hidden;

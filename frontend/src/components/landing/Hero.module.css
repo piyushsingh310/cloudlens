@@ -13,8 +13,8 @@
   right: 0;
   bottom: 0;
   background-image: 
-    linear-gradient(to right, rgba(226, 232, 240, 0.55) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(226, 232, 240, 0.55) 1px, transparent 1px);
+    linear-gradient(to right, var(--grid-line-color) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line-color) 1px, transparent 1px);
   background-size: 36px 36px;
   mask-image: radial-gradient(ellipse 90% 70% at 30% 40%, black 30%, transparent 80%);
   -webkit-mask-image: radial-gradient(ellipse 90% 70% at 30% 40%, black 30%, transparent 80%);
@@ -74,7 +74,7 @@
   align-items: center;
   gap: 0.5rem;
   background-color: var(--primary-color);
-  color: #ffffff;
+  color: var(--primary-contrast);
   padding: 0.75rem 1.625rem;
   border-radius: var(--radius-md);
   font-weight: 600;
@@ -82,15 +82,15 @@
   letter-spacing: -0.01em;
   text-decoration: none;
   transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 1px 2px rgba(124, 58, 237, 0.15), 0 3px 10px -2px rgba(124, 58, 237, 0.25);
+  box-shadow: var(--primary-shadow-sm);
   border: 1px solid transparent;
 }
 
 .primaryBtn:hover {
   background-color: var(--primary-dark);
-  color: #ffffff;
+  color: var(--primary-contrast);
   transform: translateY(-1px);
-  box-shadow: 0 4px 14px -2px rgba(124, 58, 237, 0.35);
+  box-shadow: var(--primary-shadow-md);
 }
 
 .primaryBtn:active {
@@ -109,7 +109,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  background-color: #ffffff;
+  background-color: var(--surface-color);
   color: var(--text-primary);
   padding: 0.75rem 1.5rem;
   border-radius: var(--radius-md);
@@ -124,7 +124,7 @@
 
 .secondaryBtn:hover {
   background-color: var(--bg-subtle);
-  border-color: #cbd5e1;
+  border-color: var(--border-hover);
   color: var(--text-primary);
   transform: translateY(-1px);
   box-shadow: var(--shadow-md);

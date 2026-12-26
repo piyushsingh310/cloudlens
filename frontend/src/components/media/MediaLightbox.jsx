@@ -159,7 +159,7 @@ function MediaLightbox({
           </div>
 
           {actionError && (
-            <div style={{ padding: '0.65rem 1.25rem', backgroundColor: '#fef2f2', color: '#b91c1c', fontSize: '0.875rem' }}>
+            <div style={{ padding: '0.65rem 1.25rem', backgroundColor: 'var(--error-bg)', color: 'var(--error-banner-text)', fontSize: '0.875rem' }}>
               {actionError}
             </div>
           )}

@@ -20,7 +20,7 @@ function Footer() {
             width: '28px',
             height: '28px',
             borderRadius: 'var(--radius-sm)',
-            backgroundColor: 'rgba(124, 58, 237, 0.1)',
+            backgroundColor: 'var(--primary-soft)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center'

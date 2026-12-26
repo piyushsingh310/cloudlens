@@ -8,11 +8,11 @@
 }
 
 .authCard {
-  background-color: #ffffff;
+  background-color: var(--surface-color);
   width: 100%;
   max-width: 420px;
   border-radius: var(--radius-lg);
-  box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(0, 0, 0, 0.03);
+  box-shadow: var(--shadow-md);
   padding: 2.5rem 2.25rem;
   border: 1px solid var(--border-color);
 }
@@ -79,14 +79,14 @@
   font-size: 0.9375rem;
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
-  background-color: #ffffff;
+  background-color: var(--surface-color);
   color: var(--text-primary);
   font-family: var(--font-sans);
 }
 
 .inputGroup input:focus {
   border-color: var(--primary-color);
-  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.12);
+  box-shadow: 0 0 0 3px var(--primary-ring);
 }
 
 .inputGroup input::placeholder {
@@ -102,9 +102,9 @@
 .errorBanner {
   padding: 0.75rem 0.875rem;
   border-radius: var(--radius-md);
-  background-color: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #b91c1c;
+  background-color: var(--error-bg);
+  border: 1px solid var(--error-border);
+  color: var(--error-banner-text);
   font-size: 0.875rem;
   line-height: 1.4;
 }
@@ -134,14 +134,14 @@
   width: 100%;
   justify-content: center;
   gap: 0.75rem;
-  background-color: #ffffff;
+  background-color: var(--surface-color);
   color: var(--text-primary);
   border: 1px solid var(--border-color);
 }
 
 .googleBtn:hover {
   background-color: var(--bg-subtle);
-  border-color: #cbd5e1;
+  border-color: var(--border-hover);
 }
 
 .googleIcon {
@@ -214,13 +214,13 @@
 }
 
 .roleCard:hover {
-  border-color: #cbd5e1;
-  background-color: #ffffff;
+  border-color: var(--border-hover);
+  background-color: var(--surface-color);
 }
 
 .roleActive {
   border-color: var(--primary-color) !important;
-  background-color: rgba(124, 58, 237, 0.04) !important;
+  background-color: var(--primary-soft-subtle) !important;
   box-shadow: 0 0 0 1px var(--primary-color);
 }
 

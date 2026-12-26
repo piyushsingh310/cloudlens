@@ -47,13 +47,13 @@ function PartnerDashboard() {
       </div>
 
       {error && (
-        <div style={{ marginBottom: '1.25rem', padding: '0.75rem 1rem', background: '#fef2f2', color: '#b91c1c', borderRadius: '8px' }}>
+        <div style={{ marginBottom: '1.25rem', padding: '0.75rem 1rem', background: 'var(--error-bg)', border: '1px solid var(--error-border)', color: 'var(--error-banner-text)', borderRadius: '4px' }}>
           {error}
         </div>
       )}
 
       {!isLoading && stats && stats.quotaAccountingReliable === false && (
-        <div style={{ marginBottom: '1.25rem', padding: '0.75rem 1rem', background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', borderRadius: '8px', fontSize: '0.9rem' }}>
+        <div style={{ marginBottom: '1.25rem', padding: '0.75rem 1rem', background: 'var(--warning-bg)', border: '1px solid var(--warning-border)', color: 'var(--warning-banner-text)', borderRadius: '4px', fontSize: '0.9rem' }}>
           Global storage quota accounting is provisional: {stats.unreconciledLegacyCount} legacy media record(s) have not yet been reconciled against S3.
         </div>
       )}

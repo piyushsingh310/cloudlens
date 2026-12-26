@@ -290,7 +290,7 @@ function PartnerGalleries() {
       </div>
 
       {error && (
-        <div style={{ marginBottom: '1.25rem', padding: '0.75rem 1rem', background: '#fef2f2', color: '#b91c1c', borderRadius: '8px' }}>
+        <div style={{ marginBottom: '1.25rem', padding: '0.75rem 1rem', background: 'var(--error-bg)', border: '1px solid var(--error-border)', color: 'var(--error-banner-text)', borderRadius: '4px' }}>
           {error}
         </div>
       )}
@@ -358,7 +358,7 @@ function PartnerGalleries() {
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="e.g., Spring Product Shoot"
-              style={{ width: '100%', padding: '0.6rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}
+              style={{ width: '100%', padding: '0.6rem', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'var(--surface-color)', color: 'var(--text-primary)' }}
             />
           </div>
 
@@ -372,7 +372,7 @@ function PartnerGalleries() {
               value={newDescription}
               onChange={(e) => setNewDescription(e.target.value)}
               placeholder="Brief overview for viewers"
-              style={{ width: '100%', padding: '0.6rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}
+              style={{ width: '100%', padding: '0.6rem', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'var(--surface-color)', color: 'var(--text-primary)' }}
             />
           </div>
 
@@ -383,7 +383,7 @@ function PartnerGalleries() {
             <select
               value={newVisibility}
               onChange={(e) => setNewVisibility(e.target.value)}
-              style={{ width: '100%', padding: '0.6rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}
+              style={{ width: '100%', padding: '0.6rem', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'var(--surface-color)', color: 'var(--text-primary)' }}
             >
               <option value="PUBLIC">Public (visible in Explore)</option>
               <option value="PRIVATE">Private (accessible via exact share link only)</option>
@@ -411,7 +411,7 @@ function PartnerGalleries() {
                 maxLength={120}
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
-                style={{ width: '100%', padding: '0.55rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}
+                style={{ width: '100%', padding: '0.55rem', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'var(--surface-color)', color: 'var(--text-primary)' }}
               />
               <input
                 type="text"
@@ -419,12 +419,12 @@ function PartnerGalleries() {
                 value={editDescription}
                 onChange={(e) => setEditDescription(e.target.value)}
                 placeholder="Description"
-                style={{ width: '100%', padding: '0.55rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}
+                style={{ width: '100%', padding: '0.55rem', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'var(--surface-color)', color: 'var(--text-primary)' }}
               />
               <select
                 value={editVisibility}
                 onChange={(e) => setEditVisibility(e.target.value)}
-                style={{ width: '100%', padding: '0.55rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}
+                style={{ width: '100%', padding: '0.55rem', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'var(--surface-color)', color: 'var(--text-primary)' }}
               >
                 <option value="PUBLIC">Public</option>
                 <option value="PRIVATE">Private (Share Link Only)</option>
@@ -444,7 +444,7 @@ function PartnerGalleries() {
             </form>
 
             {managingGallery.visibility === 'PRIVATE' && (
-              <div style={{ padding: '0.75rem', background: 'var(--bg-subtle)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+              <div style={{ padding: '0.75rem', background: 'var(--bg-subtle)', borderRadius: '4px', border: '1px solid var(--border-color)' }}>
                 <div style={{ fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
                   Private Share Link {managingGallery.hasActiveShareLink ? '(Active)' : '(Revoked)'}
                 </div>
@@ -479,7 +479,7 @@ function PartnerGalleries() {
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
                   {managingGallery.media.map((item) => (
-                    <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.45rem 0.6rem', border: '1px solid var(--border-color)', borderRadius: '6px' }}>
+                    <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.45rem 0.6rem', border: '1px solid var(--border-color)', borderRadius: '3px' }}>
                       <span style={{ fontSize: '0.85rem' }}>
                         {item.originalName} ({formatBytes(item.originalSizeBytes)})
                       </span>
@@ -503,7 +503,7 @@ function PartnerGalleries() {
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
                   {assignableMedia.map((item) => (
-                    <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.45rem 0.6rem', border: '1px solid var(--border-color)', borderRadius: '6px' }}>
+                    <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.45rem 0.6rem', border: '1px solid var(--border-color)', borderRadius: '3px' }}>
                       <span style={{ fontSize: '0.85rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
                         <ImageIcon size={14} />
                         {item.originalName}

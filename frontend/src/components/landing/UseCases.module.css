@@ -31,7 +31,7 @@
 }
 
 .card {
-  background: #ffffff;
+  background: var(--surface-color);
   padding: 2.25rem 2rem;
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-color);
@@ -42,7 +42,7 @@
 }
 
 .card:hover {
-  border-color: #cbd5e1;
+  border-color: var(--border-hover);
   box-shadow: var(--shadow-md);
   transform: translateY(-2px);
 }

@@ -5,8 +5,8 @@
 }
 
 .demoBanner {
-  background: linear-gradient(90deg, #6366f1 0%, #7c3aed 100%);
-  color: white;
+  background: var(--demo-banner-bg);
+  color: var(--demo-banner-color);
   text-align: center;
   padding: 0.35rem 1rem;
   font-size: 0.725rem;
