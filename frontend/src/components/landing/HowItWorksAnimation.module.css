@@ -124,18 +124,23 @@
 .trackWrapper {
   position: relative;
   width: 100%;
-  padding-top: 5rem; /* Room for the traveling rectangular photo */
   padding-bottom: 1.5rem;
   margin-bottom: 2.5rem;
   border-bottom: 1px solid var(--border-color);
+}
+
+.trackInner {
+  position: relative;
+  width: 100%;
+  padding-top: 5rem; /* Room for the traveling rectangular photo */
 }
 
 /* Horizontal Background Connecting Line */
 .pathBackground {
   position: absolute;
   top: 5rem;
-  left: 20px;
-  right: 20px;
+  left: 49px;
+  right: 49px;
   height: 3px;
   background-color: var(--track-bg);
   border-radius: var(--radius-full);
@@ -146,13 +151,13 @@
 .pathProgress {
   position: absolute;
   top: 5rem;
-  left: 20px;
+  left: 49px;
   height: 3px;
   background: var(--progress-gradient);
   border-radius: var(--radius-full);
   z-index: 2;
   transition: width 0.75s cubic-bezier(0.25, 1, 0.5, 1);
-  max-width: calc(100% - 40px);
+  max-width: calc(100% - 98px);
 }
 
 /* Traveling Rectangular Koala Photograph */
@@ -369,10 +374,7 @@
     padding-bottom: 1rem;
     -webkit-overflow-scrolling: touch;
   }
-  .checkpointsRow {
-    min-width: 680px;
-  }
-  .pathBackground, .pathProgress {
+  .trackInner {
     min-width: 680px;
   }
   .stageDetailsContainer {

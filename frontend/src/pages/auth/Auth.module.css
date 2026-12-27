@@ -55,15 +55,18 @@
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
+  min-width: 0;
 }
 
 .inputRow {
   display: flex;
   gap: 1rem;
+  width: 100%;
 }
 
 .inputRow .inputGroup {
   flex: 1;
+  min-width: 0;
 }
 
 .inputGroup label {
@@ -73,6 +76,8 @@
 }
 
 .inputGroup input {
+  width: 100%;
+  min-width: 0;
   padding: 0.65rem 0.875rem;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
