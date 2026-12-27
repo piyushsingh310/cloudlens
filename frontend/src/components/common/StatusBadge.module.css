@@ -19,20 +19,20 @@
 }
 
 .processing {
-  background-color: rgba(124, 58, 237, 0.09);
-  color: var(--primary-dark);
-  border-color: rgba(124, 58, 237, 0.22);
+  background-color: var(--primary-soft);
+  color: var(--primary-color);
+  border-color: var(--primary-border);
 }
 
 .completed {
   background-color: rgba(16, 185, 129, 0.09);
-  color: #059669;
+  color: var(--success-text);
   border-color: rgba(16, 185, 129, 0.25);
 }
 
 .failed {
   background-color: rgba(239, 68, 68, 0.09);
-  color: #dc2626;
+  color: var(--error-text);
   border-color: rgba(239, 68, 68, 0.25);
 }
 

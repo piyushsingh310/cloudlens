@@ -17,7 +17,7 @@
   padding-bottom: 1rem;
   padding-top: 0.25rem;
   scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 .scrollContainer::-webkit-scrollbar {
@@ -34,5 +34,5 @@
 }
 
 .scrollContainer:hover::-webkit-scrollbar-thumb {
-  background-color: #cbd5e1;
+  background-color: var(--scrollbar-thumb);
 }

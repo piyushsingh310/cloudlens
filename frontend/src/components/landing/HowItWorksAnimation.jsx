@@ -169,7 +169,9 @@ function HowItWorksAnimation() {
   }, [isPlaying, currentStageIndex]);
 
   const activeStage = STAGES[currentStageIndex];
-  const progressPercent = (currentStageIndex / (STAGES.length - 1)) * 100;
+  const progressRatio = currentStageIndex / (STAGES.length - 1);
+  const alignedPosition = `calc(49px + (100% - 98px) * ${progressRatio})`;
+  const alignedWidth = `calc((100% - 98px) * ${progressRatio})`;
 
   return (
     <section id="how-it-works" className={`section ${styles.section}`}>
@@ -237,55 +239,57 @@ function HowItWorksAnimation() {
         <div className={styles.roadmapCard}>
           
           <div className={styles.trackWrapper}>
-            {/* Horizontal Connecting Path */}
-            <div className={styles.pathBackground}></div>
-            <div 
-              className={styles.pathProgress} 
-              style={{ width: `${progressPercent}%` }}
-            ></div>
+            <div className={styles.trackInner}>
+              {/* Horizontal Connecting Path */}
+              <div className={styles.pathBackground}></div>
+              <div 
+                className={styles.pathProgress} 
+                style={{ width: alignedWidth }}
+              ></div>
 
-            {/* Traveling Rectangular Koala Photograph */}
-            <div 
-              className={styles.travelerSlot}
-              style={{ left: `${progressPercent}%` }}
-            >
-              <div className={styles.koalaFrame}>
-                <img 
-                  src={koalaPhoto} 
-                  alt="Koala in CloudLens pipeline (_WW236934.jpg)" 
-                  className={styles.koalaImg}
-                />
+              {/* Traveling Rectangular Koala Photograph */}
+              <div 
+                className={styles.travelerSlot}
+                style={{ left: alignedPosition }}
+              >
+                <div className={styles.koalaFrame}>
+                  <img 
+                    src={koalaPhoto} 
+                    alt="Koala in CloudLens pipeline (_WW236934.jpg)" 
+                    className={styles.koalaImg}
+                  />
+                </div>
               </div>
-            </div>
 
-            {/* 7 Horizontal Checkpoints */}
-            <div className={styles.checkpointsRow}>
-              {STAGES.map((stage, idx) => {
-                const isActive = idx === currentStageIndex;
-                const isPassed = idx < currentStageIndex;
+              {/* 7 Horizontal Checkpoints */}
+              <div className={styles.checkpointsRow}>
+                {STAGES.map((stage, idx) => {
+                  const isActive = idx === currentStageIndex;
+                  const isPassed = idx < currentStageIndex;
 
-                return (
-                  <button
-                    key={stage.id}
-                    onClick={() => handleSelectStage(idx)}
-                    className={`
-                      ${styles.checkpointNode}
-                      ${isActive ? styles.nodeActive : ''}
-                      ${isPassed ? styles.nodePassed : ''}
-                    `}
-                    aria-label={`Checkpoint ${idx + 1}: ${stage.role}`}
-                  >
-                    <div className={styles.nodeCircle}>
-                      {isPassed ? (
-                        <Check size={13} strokeWidth={3} className={styles.checkIcon} />
-                      ) : (
-                        <span className={styles.nodeIndex}>{idx + 1}</span>
-                      )}
-                    </div>
-                    <span className={styles.nodeLabel}>{stage.role}</span>
-                  </button>
-                );
-              })}
+                  return (
+                    <button
+                      key={stage.id}
+                      onClick={() => handleSelectStage(idx)}
+                      className={`
+                        ${styles.checkpointNode}
+                        ${isActive ? styles.nodeActive : ''}
+                        ${isPassed ? styles.nodePassed : ''}
+                      `}
+                      aria-label={`Checkpoint ${idx + 1}: ${stage.role}`}
+                    >
+                      <div className={styles.nodeCircle}>
+                        {isPassed ? (
+                          <Check size={13} strokeWidth={3} className={styles.checkIcon} />
+                        ) : (
+                          <span className={styles.nodeIndex}>{idx + 1}</span>
+                        )}
+                      </div>
+                      <span className={styles.nodeLabel}>{stage.role}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 

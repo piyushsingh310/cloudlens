@@ -24,7 +24,7 @@
 }
 
 .uploadProgressBox {
-  background: white;
+  background: var(--surface-color);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   padding: 1.25rem;
@@ -88,7 +88,7 @@
 
 .realBadge {
   font-size: 0.65rem;
-  background-color: rgba(124, 58, 237, 0.1);
+  background-color: var(--primary-soft);
   color: var(--primary-color);
   padding: 0.15rem 0.4rem;
   border-radius: var(--radius-sm);
@@ -97,7 +97,7 @@
 }
 
 .realUploadRow {
-  background-color: rgba(124, 58, 237, 0.02);
+  background-color: var(--primary-soft-subtle);
 }
 
 .sectionTitle {

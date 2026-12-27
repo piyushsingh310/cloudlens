@@ -2,7 +2,7 @@
   position: fixed;
   bottom: 2rem;
   right: 2rem;
-  background-color: rgba(255, 255, 255, 0.95);
+  background-color: var(--demo-switcher-bg);
   backdrop-filter: blur(12px);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
@@ -61,11 +61,11 @@
 
 .roleBtn:hover {
   color: var(--text-primary);
-  background-color: rgba(15, 23, 42, 0.04);
+  background-color: var(--hover-overlay);
 }
 
 .roleBtn.active {
-  background-color: #ffffff;
+  background-color: var(--surface-color);
   color: var(--primary-color);
   box-shadow: var(--shadow-sm);
 }

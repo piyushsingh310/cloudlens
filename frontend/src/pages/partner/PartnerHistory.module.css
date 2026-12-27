@@ -20,7 +20,7 @@
 }
 
 .tableWrapper {
-  background: #ffffff;
+  background: var(--surface-color);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
   overflow-y: auto;
@@ -61,7 +61,7 @@
 }
 
 .clickableRow:hover {
-  background-color: #f8fafc;
+  background-color: var(--surface-hover);
 }
 
 .table tr:last-child td {

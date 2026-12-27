@@ -6,7 +6,7 @@
 
 .sidebar {
   width: 250px;
-  background-color: #fafbfd;
+  background-color: var(--sidebar-bg);
   border-right: 1px solid var(--border-color);
   padding: 2rem 0;
   display: flex;
@@ -34,10 +34,10 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--primary-color);
-  background-color: rgba(124, 58, 237, 0.08);
+  background-color: var(--primary-soft);
   padding: 0.2rem 0.55rem;
   border-radius: var(--radius-xs);
-  border: 1px solid rgba(124, 58, 237, 0.15);
+  border: 1px solid var(--primary-border);
 }
 
 .nav {
@@ -58,7 +58,7 @@
 }
 
 .link:hover {
-  background-color: rgba(15, 23, 42, 0.04);
+  background-color: var(--hover-overlay);
   color: var(--text-primary);
 }
 
@@ -66,7 +66,7 @@
   padding: 0.65rem 0.875rem;
   border-radius: var(--radius-md);
   color: var(--primary-color);
-  background-color: rgba(124, 58, 237, 0.08);
+  background-color: var(--primary-soft);
   font-weight: 600;
   font-size: 0.9rem;
   text-decoration: none;

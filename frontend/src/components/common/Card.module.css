@@ -1,5 +1,5 @@
 .card {
-  background-color: var(--bg-color);
+  background-color: var(--surface-color);
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-color);
   padding: 1.5rem;
@@ -8,6 +8,6 @@
 }
 
 .card:hover {
-  border-color: #cbd5e1;
+  border-color: var(--border-hover);
   box-shadow: var(--shadow-md);
 }

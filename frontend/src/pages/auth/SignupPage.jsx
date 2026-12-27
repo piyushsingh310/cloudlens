@@ -11,7 +11,7 @@ function SignupPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [role, setRole] = useState('CUSTOMER'); // CUSTOMER or PARTNER
+  const [role, setRole] = useState('PARTNER'); // CUSTOMER or PARTNER
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   

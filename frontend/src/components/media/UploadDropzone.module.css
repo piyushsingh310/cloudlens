@@ -1,5 +1,5 @@
 .dropzone {
-  border: 2px dashed rgba(203, 213, 225, 0.9);
+  border: 2px dashed var(--border-hover);
   border-radius: var(--radius-lg);
   padding: 3.5rem 2rem;
   display: flex;
@@ -13,7 +13,7 @@
 }
 
 .dropzone:hover:not(.disabled) {
-  background-color: #ffffff;
+  background-color: var(--surface-color);
   border-color: var(--primary-light);
   box-shadow: var(--shadow-sm);
 }
@@ -26,7 +26,7 @@
 .iconWrapper {
   width: 54px;
   height: 54px;
-  background-color: #ffffff;
+  background-color: var(--surface-color);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -54,9 +54,9 @@
 }
 
 .demoBtn {
-  background-color: #ffffff;
+  background-color: var(--surface-color);
   color: var(--primary-color);
-  border: 1px solid rgba(124, 58, 237, 0.3);
+  border: 1px solid var(--primary-border-strong);
   padding: 0.5rem 1.25rem;
   border-radius: var(--radius-md);
   font-weight: 600;
@@ -67,6 +67,6 @@
 
 .dropzone:hover .demoBtn {
   background-color: var(--primary-color);
-  color: white;
+  color: var(--primary-contrast);
   border-color: var(--primary-color);
 }

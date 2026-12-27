@@ -16,7 +16,7 @@
 }
 
 .modal {
-  background-color: #ffffff;
+  background-color: var(--surface-color);
   border-radius: var(--radius-lg);
   width: 100%;
   max-width: 800px;

@@ -32,7 +32,7 @@
 .card {
   display: flex;
   flex-direction: column;
-  background-color: #ffffff;
+  background-color: var(--surface-color);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
   padding: 1.5rem;
@@ -43,7 +43,7 @@
 .card:hover {
   transform: translateY(-2px);
   box-shadow: var(--shadow-md);
-  border-color: #cbd5e1;
+  border-color: var(--border-hover);
 }
 
 .cardHeader {
