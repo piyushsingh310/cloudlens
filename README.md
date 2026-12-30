@@ -59,7 +59,7 @@ flowchart LR
     Worker -->|"Upload processed"| S3Done
     Worker -->|"Claim / Complete / Fail"| API
 ```
-### 2. Processing Pipeline — Asynchronous Processing and Reliability
+### 2. Processing Pipeline : Asynchronous Processing and Reliability
 
 This diagram illustrates the image processing lifecycle, including message consumption, processing ownership, lease-based execution, idempotent operations, failure handling, and backend status finalization.
 
@@ -191,8 +191,6 @@ CloudLens/
 - **Docker** (for running PostgreSQL locally)
 - **AWS S3 bucket** with IAM credentials (required for uploads and downloads)
 - **Optional:** Google OAuth Client ID (for Google Sign-In) and SMTP credentials (for signup OTP emails)
-
-> Want to preview the UI without setting up PostgreSQL, AWS, or SMTP? Skip straight to step 4 and open `http://localhost:5173/demo`.
 
 ### 1. Clone the repository
 
