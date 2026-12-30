@@ -138,6 +138,22 @@ export function AuthProvider({ children }) {
     return persistSession(response);
   };
 
+  const sendSignupOtp = async (email) => {
+    return api.post(
+      '/api/auth/signup/send-otp',
+      { email },
+      { skipAuth: true }
+    );
+  };
+
+  const verifySignupOtp = async (email, otp) => {
+    return api.post(
+      '/api/auth/signup/verify-otp',
+      { email, otp },
+      { skipAuth: true }
+    );
+  };
+
   const signup = async (name, email, password, role) => {
     const response = await api.post(
       '/api/auth/signup',
@@ -212,6 +228,8 @@ export function AuthProvider({ children }) {
     <AuthContext.Provider value={{
       user,
       login,
+      sendSignupOtp,
+      verifySignupOtp,
       signup,
       googleLogin,
       logout,

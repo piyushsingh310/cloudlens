@@ -9,6 +9,7 @@ import com.cloudlens.backend.enums.AuthProvider;
 import com.cloudlens.backend.enums.Role;
 import com.cloudlens.backend.exception.BadCredentialsException;
 import com.cloudlens.backend.exception.EmailAlreadyExistsException;
+import com.cloudlens.backend.exception.EmailVerificationRequiredException;
 import com.cloudlens.backend.exception.InvalidGoogleTokenException;
 import com.cloudlens.backend.repository.UserRepository;
 import com.cloudlens.backend.security.JwtService;
@@ -45,11 +46,20 @@ class AuthServiceTest {
     @Mock
     private GoogleTokenVerifierService googleTokenVerifierService;
 
+    @Mock
+    private EmailOtpService emailOtpService;
+
     private AuthService authService;
 
     @BeforeEach
     void setUp() {
-        authService = new AuthService(userRepository, passwordEncoder, jwtService, googleTokenVerifierService);
+        authService = new AuthService(
+                userRepository,
+                passwordEncoder,
+                jwtService,
+                googleTokenVerifierService,
+                emailOtpService
+        );
     }
 
     @Test
@@ -72,8 +82,20 @@ class AuthServiceTest {
         assertEquals("alice@example.com", response.getEmail());
         assertEquals(Role.PARTNER, response.getRole());
         assertEquals(AuthProvider.LOCAL, response.getAuthProvider());
+        verify(emailOtpService).consumeVerifiedSignup("alice@example.com");
         verify(passwordEncoder).encode("password123");
         verify(userRepository).save(any(User.class));
+    }
+
+    @Test
+    void testSignupWithoutOtpVerificationThrowsException() {
+        SignupRequest request = new SignupRequest("Alice", "alice@example.com", "password123", Role.PARTNER);
+        when(userRepository.existsByEmail("alice@example.com")).thenReturn(false);
+        doThrow(new EmailVerificationRequiredException("Email verification is required before creating an account."))
+                .when(emailOtpService).consumeVerifiedSignup("alice@example.com");
+
+        assertThrows(EmailVerificationRequiredException.class, () -> authService.signup(request));
+        verify(userRepository, never()).save(any(User.class));
     }
 
     @Test
@@ -82,6 +104,7 @@ class AuthServiceTest {
         when(userRepository.existsByEmail("alice@example.com")).thenReturn(true);
 
         assertThrows(EmailAlreadyExistsException.class, () -> authService.signup(request));
+        verify(emailOtpService, never()).consumeVerifiedSignup(anyString());
         verify(userRepository, never()).save(any(User.class));
     }
 

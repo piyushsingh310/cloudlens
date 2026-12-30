@@ -16,3 +16,14 @@ jwt.secret=your_base64_or_32_plus_char_jwt_secret_here
 google.client-id=your_google_oauth_client_id.apps.googleusercontent.com
 cloudlens.internal.processor-secret=your_internal_processor_secret_here
 cloudlens.processing.lease-duration-seconds=360
+
+spring.mail.host=smtp.example.com
+spring.mail.port=587
+spring.mail.username=your_smtp_username_here
+spring.mail.password=your_smtp_password_here
+cloudlens.mail.from=no-reply@cloudlens.example.com
+
+cloudlens.otp.hash-secret=your_base64_or_32_plus_char_otp_hash_secret_here
+cloudlens.rate-limit.hash-secret=your_base64_or_32_plus_char_rate_limit_secret_here
+cloudlens.security.trust-forwarded-headers=false
+cloudlens.security.trusted-proxy-hops=1

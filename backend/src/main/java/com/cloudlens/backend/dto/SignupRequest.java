@@ -6,6 +6,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+import java.util.Locale;
+
 public class SignupRequest {
 
     @NotBlank(message = "Name is required")
@@ -27,7 +29,7 @@ public class SignupRequest {
 
     public SignupRequest(String name, String email, String password, Role role) {
         this.name = name;
-        this.email = email;
+        setEmail(email);
         this.password = password;
         this.role = role;
     }
@@ -45,7 +47,7 @@ public class SignupRequest {
     }
 
     public void setEmail(String email) {
-        this.email = email;
+        this.email = email == null ? null : email.trim().toLowerCase(Locale.ROOT);
     }
 
     public String getPassword() {
