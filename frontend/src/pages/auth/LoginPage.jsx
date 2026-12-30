@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { CloudLightning } from 'lucide-react';
+import { CloudLightning, Eye, EyeOff } from 'lucide-react';
 import Button from '../../components/common/Button';
 import { resolvePostAuthDestination, sanitizeInternalRedirect } from '../../utils/mediaUtils';
 import styles from './Auth.module.css';
@@ -11,6 +11,7 @@ const GOOGLE_GSI_SRC = 'https://accounts.google.com/gsi/client';
 function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [googleLoadFailed, setGoogleLoadFailed] = useState(false);
@@ -168,14 +169,25 @@ function LoginPage() {
           
           <div className={styles.inputGroup}>
             <label htmlFor="password">Password</label>
-            <input 
-              type="password" 
-              id="password" 
-              required 
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-            />
+            <div className={styles.passwordInputWrapper}>
+              <input 
+                type={showPassword ? 'text' : 'password'} 
+                id="password" 
+                required 
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+              />
+              <button
+                type="button"
+                className={styles.passwordToggleBtn}
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
+              >
+                {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+              </button>
+            </div>
           </div>
 
           <Button type="submit" className={styles.submitBtn} disabled={isSubmitting}>

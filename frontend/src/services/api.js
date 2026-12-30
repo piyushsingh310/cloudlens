@@ -1,4 +1,4 @@
-const rawBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
+const rawBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8081';
 
 export const API_BASE_URL = rawBaseUrl.replace(/\/+$/, '');
 export const TOKEN_STORAGE_KEY = 'cloudlens_token';

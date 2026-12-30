@@ -18,6 +18,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Locale;
 import java.util.Optional;
 
 @Service
@@ -29,15 +30,18 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final GoogleTokenVerifierService googleTokenVerifierService;
+    private final EmailOtpService emailOtpService;
 
     public AuthService(UserRepository userRepository,
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
-                       GoogleTokenVerifierService googleTokenVerifierService) {
+                       GoogleTokenVerifierService googleTokenVerifierService,
+                       EmailOtpService emailOtpService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.googleTokenVerifierService = googleTokenVerifierService;
+        this.emailOtpService = emailOtpService;
     }
 
     @Transactional
@@ -46,11 +50,13 @@ public class AuthService {
             throw new IllegalArgumentException("Role must be either PARTNER or CUSTOMER");
         }
 
-        String normalizedEmail = request.getEmail().trim().toLowerCase();
+        String normalizedEmail = request.getEmail().trim().toLowerCase(Locale.ROOT);
 
         if (userRepository.existsByEmail(normalizedEmail)) {
             throw new EmailAlreadyExistsException("Email is already registered");
         }
+
+        emailOtpService.consumeVerifiedSignup(normalizedEmail);
 
         String hashedPassword = passwordEncoder.encode(request.getPassword());
 
@@ -77,7 +83,7 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
-        String normalizedEmail = request.getEmail().trim().toLowerCase();
+        String normalizedEmail = request.getEmail().trim().toLowerCase(Locale.ROOT);
 
         User user = userRepository.findByEmail(normalizedEmail)
                 .orElseThrow(() -> new BadCredentialsException(INVALID_CREDENTIALS_MSG));
@@ -110,7 +116,7 @@ public class AuthService {
         if (rawEmail == null || rawEmail.trim().isEmpty()) {
             throw new InvalidGoogleTokenException("Invalid or unverified Google ID token.");
         }
-        String normalizedEmail = rawEmail.trim().toLowerCase();
+        String normalizedEmail = rawEmail.trim().toLowerCase(Locale.ROOT);
 
         String profileName = (String) payload.get("name");
         String resolvedName = (profileName != null && !profileName.trim().isEmpty())

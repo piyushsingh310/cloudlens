@@ -8,6 +8,7 @@ import styles from './PartnerDashboard.module.css';
 
 function PartnerDashboard() {
   const [stats, setStats] = useState(null);
+  const [mediaList, setMediaList] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -15,9 +16,21 @@ function PartnerDashboard() {
     let cancelled = false;
     (async () => {
       try {
-        const data = await api.get('/api/partner/stats');
+        const [statsResult, mediaResult] = await Promise.allSettled([
+          api.get('/api/partner/stats'),
+          api.get('/api/partner/media'),
+        ]);
+
         if (!cancelled) {
-          setStats(data);
+          if (statsResult.status === 'fulfilled') {
+            setStats(statsResult.value);
+          } else {
+            throw statsResult.reason;
+          }
+
+          if (mediaResult.status === 'fulfilled') {
+            setMediaList(Array.isArray(mediaResult.value) ? mediaResult.value : []);
+          }
         }
       } catch (err) {
         if (!cancelled) {
@@ -33,6 +46,10 @@ function PartnerDashboard() {
       cancelled = true;
     };
   }, []);
+
+  const processedCount =
+    stats?.processedImages ??
+    mediaList.filter((item) => item?.status?.toUpperCase() === 'COMPLETED').length;
 
   return (
     <div className={styles.container}>
@@ -86,9 +103,7 @@ function PartnerDashboard() {
 
         <Card className={styles.statCard}>
           <span className={styles.label}>Processed &amp; Safety Checks</span>
-          <span className={styles.value} style={{ fontSize: '1.1rem', color: 'var(--text-secondary)' }}>
-            Pending (Phase 4)
-          </span>
+          <span className={styles.value}>{isLoading ? '...' : processedCount}</span>
         </Card>
       </div>
     </div>

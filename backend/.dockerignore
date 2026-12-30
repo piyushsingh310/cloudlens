@@ -1,0 +1,17 @@
+target/
+.git/
+.idea/
+.vscode/
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+application-local.*
+application-secret*
+application-prod*
+*.log
+*.pem
+*.key
+.mvn/wrapper/maven-wrapper.jar
