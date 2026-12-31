@@ -30,34 +30,76 @@ Visit Project : https://cloudlens-8e5.pages.dev/
 ### 1. System Architecture : Application and Cloud Infrastructure
 
 ```mermaid
-flowchart LR
-    User["Browser (React SPA)"]
-    API["Spring Boot API"]
-    DB["PostgreSQL"]
-    S3Raw["Amazon S3 (raw/)"]
-    S3Done["Amazon S3 (processed/)"]
-    SQS["Amazon SQS"]
-    Worker["AWS Lambda (Python)"]
-    Model["NudeNet ONNX + Pillow"]
-    SMTP["SMTP Mail Server"]
-    Google["Google OAuth"]
+flowchart TB
 
-    User -->|"REST / JWT"| API
-    User -->|"Presigned PUT"| S3Raw
-    User -->|"Presigned GET"| S3Done
+    %% CLIENT LAYER
+    subgraph CLIENT["CLIENT LAYER"]
+        direction TB
+        Browser["Browser (React SPA)"]
+    end
 
+    %% BACKEND LAYER
+    subgraph BACKEND["BACKEND & AUTHENTICATION"]
+        direction TB
+        API["Spring Boot API"]
+
+        DB["PostgreSQL"]
+        OTP["Signup OTP"] --> SMTP["SMTP Mail Server"]
+        OAuth["ID Token Verify"] --> Google["Google OAuth"]
+    end
+
+    %% STORAGE LAYER
+    subgraph STORAGE["OBJECT STORAGE"]
+        direction LR
+        Raw["Amazon S3 (raw/)"]
+        Processed["Amazon S3 (processed/)"]
+    end
+
+    %% PROCESSING LAYER
+    subgraph PROCESSING["ASYNC PROCESSING"]
+        direction TB
+        SQS["Amazon SQS"]
+        Lambda["AWS Lambda (Python)"]
+        Libraries["NudeNet ONNX + Pillow"]
+    end
+
+    %% CLIENT TO BACKEND
+    Browser -->|REST / JWT| API
+
+    %% LAMBDA TO BACKEND
+    Lambda -->|Claim / Complete / Fail| API
+
+    %% BACKEND SERVICES
     API --> DB
-    API -->|"Presign / Head / Delete"| S3Raw
-    API -->|"Presign / Head / Delete"| S3Done
-    API -->|"Signup OTP"| SMTP
-    API -->|"ID Token Verify"| Google
+    API --> OTP
+    API --> OAuth
 
-    S3Raw -->|"ObjectCreated event"| SQS
-    SQS -->|"Batch trigger"| Worker
-    Worker -->|"Download raw"| S3Raw
-    Worker --> Model
-    Worker -->|"Upload processed"| S3Done
-    Worker -->|"Claim / Complete / Fail"| API
+    %% CLIENT STORAGE ACCESS
+    Browser -->|Presigned PUT| Raw
+    Browser -->|Presigned GET| Processed
+
+    %% BACKEND STORAGE OPERATIONS
+    API -->|Presign / Head / Delete| Raw
+    API -->|Presign / Head / Delete| Processed
+
+    %% RAW IMAGE PROCESSING
+    Raw -->|ObjectCreated event| SQS
+    SQS -->|Batch trigger| Lambda
+
+    Lambda -->|Download raw| Raw
+    Lambda --> Libraries
+    Lambda -->|Upload processed| Processed
+
+    %% STYLING
+    classDef client fill:#263B50,stroke:#5795C5,color:#fff,stroke-width:1.5px
+    classDef backend fill:#293D52,stroke:#5795C5,color:#fff,stroke-width:1.5px
+    classDef storage fill:#3B3526,stroke:#C49A48,color:#fff,stroke-width:1.5px
+    classDef processing fill:#263D32,stroke:#58A77B,color:#fff,stroke-width:1.5px
+
+    class Browser client
+    class API,DB,OTP,SMTP,OAuth,Google backend
+    class Raw,Processed storage
+    class SQS,Lambda,Libraries processing
 ```
 ### 2. Processing Pipeline : Asynchronous Processing and Reliability
 
