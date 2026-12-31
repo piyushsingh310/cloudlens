@@ -21,7 +21,7 @@ Visit Project : https://cloudlens-8e5.pages.dev/
 - Authorized image downloads via short-lived S3 presigned URLs.
 - Personal `/saved` collection to bookmark and revisit images across public and shared private galleries.
 - Interactive `/demo` mode with a live `Partner` / `Customer` role switcher running on isolated mock data—no signup required.
-- Email/password authentication with 6-digit OTP signup verification, plus Google Sign-In.
+- Email/password authentication with 6-digit OTP signup verification, plus Google SignIn.
 
 ---
 
