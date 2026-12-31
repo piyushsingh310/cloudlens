@@ -214,3 +214,5 @@ $RECYCLE.BIN/
 *.temp
 
 /backend/.env
+
+lambda/lambda_deployment_build/
