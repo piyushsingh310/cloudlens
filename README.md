@@ -57,32 +57,37 @@ sequenceDiagram
 ```
 ---
 
-## Engineering Highlights
+## Technical Implementation
 
-### 1. Direct-to-S3 Uploads Without API Proxying
-- Uses pre-signed URLs for direct browser-to-S3 uploads, keeping image data out of the backend server.
-- Prevents accidental object overwrites and verifies uploaded objects before accepting them into the processing pipeline.
-- Validates file metadata, size, format, and file signatures before granting upload access.
+### 1. Direct-to-S3 Image Uploads
 
-### 2. Lease-Based, Idempotent Processing Pipeline
-- Uses S3 events, SQS, and AWS Lambda to decouple uploads from asynchronous image processing.
-- Implements lease-based processing ownership and unique attempt tokens to coordinate retries and prevent duplicate processing.
-- Supports recovery from interrupted executions, partial batch retries, and failed-message isolation through a Dead-Letter Queue.
+- Uses pre-signed S3 URLs to upload images directly from the browser, avoiding image data passing through the Spring Boot backend.
+- Validates file type, size and file signatures before authorising uploads.
+- Uses conditional S3 uploads to prevent overwriting existing objects and verifies uploaded objects before confirming them in the backend.
 
-### 3. Automated Content Moderation & Image Optimization
-- Uses NudeNet (ONNX Runtime) to classify images into allow, blur, or reject outcomes.
-- Applies targeted Gaussian blur to moderate detections and rejects images containing severe exposure.
-- Normalizes image orientation and performs format-aware compression with quality-preserving fallbacks when compression increases file size.
+### 2. Asynchronous Image Processing
 
-### 4. Storage Quota Management & Automated Cleanup
-- Implements database-coordinated storage reservations to enforce a configurable global storage quota.
-- Reconciles reserved capacity against actual compressed image sizes and releases it following successful cleanup.
-- Runs scheduled cleanup of abandoned uploads and deleted or rejected assets, with retry tracking and safeguards against inconsistent storage accounting.
+- Uses an S3 → SQS → AWS Lambda workflow to process uploaded images independently of the upload request.
+- Tracks processing ownership using time-limited leases and unique attempt tokens to help prevent duplicate or conflicting processing.
+- Handles failed messages through SQS retries and a Dead-Letter Queue, with recovery support for interrupted processing.
 
-### 5. Security & Abuse Protection
-- Uses cryptographically random private gallery tokens, storing only their hashes to protect private access links.
-- Implements secure, expiring email OTP authentication with resend limits, attempt caps, and database-backed rate limiting.
-- Enforces upload validation, strict CORS configuration, stateless JWT authentication, and role-based access control.
+### 3. Image Moderation and Compression
+
+- Integrates NudeNet with ONNX Runtime to detect specified sensitive image content and determine whether an image should be accepted, blurred or rejected.
+- Applies targeted blurring to detected regions and normalizes image orientation before processing.
+- Compresses supported image formats and retains the original when the compressed output is larger.
+
+### 4. Storage Quotas and Cleanup
+
+- Implements database-backed storage reservations to prevent uploads from exceeding the configured storage quota.
+- Adjusts reserved storage based on the resulting processed image size.
+- Uses scheduled cleanup with retry tracking to handle abandoned uploads and remove eligible deleted or rejected image assets.
+
+### 5. Authentication and Access Control
+
+- Generates random private-gallery access tokens and stores their hashes rather than the original tokens.
+- Implements email OTP authentication with expiry, resend cooldowns, attempt limits and database-backed rate limiting.
+- Uses JWT authentication and role-based access control to protect backend operations and user-specific resources.
 
 ---
 
